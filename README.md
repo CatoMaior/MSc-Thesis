@@ -1,3 +1,3 @@
 # Tesi Magistrale Firpo
 
-[Ultima versione PDF](./build/main.pdf)
+[Ultima versione PDF](https://github.com/catomaior/tesi-magistrale/raw/main/build/main.pdf)
