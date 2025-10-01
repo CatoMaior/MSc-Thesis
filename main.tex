@@ -1,0 +1,34 @@
+\documentclass[12pt,a4paper,oneside]{book}
+
+\input{preamble/packages.tex}
+\input{preamble/commands.tex}
+
+\addbibresource{bib/bibliografia.bib}
+
+\begin{document}
+
+\frontmatter
+\input{chapters/00_titlepage}
+\input{chapters/00_abstract}
+\tableofcontents
+\begin{comment}
+    \listoffigures
+    \listoftables
+\end{comment}
+
+\mainmatter
+\input{chapters/01_introduction}
+\input{chapters/02_stateoftheart}
+\input{chapters/03_methods}
+\input{chapters/04_results}
+\input{chapters/05_discussion}
+\input{chapters/06_conclusion}
+
+\begin{comment} Se necessario, appendice con codice
+    \appendix
+    \input{appendices/appendixA}
+\end{comment}
+
+\printbibliography
+
+\end{document}

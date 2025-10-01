@@ -1,0 +1,283 @@
+\chapter{Metodologia}
+\label{chap:methods}
+
+\section{Architettura di sistema}
+
+Come anticipato nella Sezione \ref{chap:sota}, la pipeline proposta adotta Moonshine come modulo di STT, Piper per il TTS e \llm come nucleo di ragionamento. I tre componenti vengono orchestrati in ambiente Python, ma il loro funzionamento presenta caratteristiche distinte che meritano di essere descritte con maggiore dettaglio.
+
+Per quanto riguarda Moonshine e Piper, entrambi i modelli sono distribuiti in formato ONNX, il che consente di sfruttare ONNX Runtime come motore di inferenza. Al momento dell'avvio della pipeline, i due modelli vengono caricati anticipatamente in RAM; questa scelta permette di evitare la latenza tipica della prima esecuzione (\emph{cold start}), garantendo tempi di risposta più stabili durante l'interazione. Una volta ricevuta la richiesta di inferenza, il codice Python richiama le rispettive librerie di Moonshine o Piper, che istanziano una sessione di ONNX Runtime e avviano i thread necessari all'elaborazione. Nel caso di Moonshine, l'input è un buffer di campioni audio provenienti dal microfono o da un file audio precedentemente registrato: l'inferenza produce una sequenza testuale trascritta, che viene immediatamente resa disponibile al nucleo di ragionamento. Piper segue invece il percorso inverso: prende in ingresso una sequenza testuale e genera un flusso di campioni audio, che successivamente inviati al modulo di riproduzione o salvati come file audio. Terminata l'elaborazione, ONNX Runtime rilascia le risorse allocate, restituendo in output i risultati in forma di stringa (STT) o buffer PCM (TTS). Questo meccanismo a caricamento preventivo e inferenza on-demand consente di bilanciare efficienza e reattività, con un overhead minimo a carico del sistema.
+
+Ollama, utilizzato come nucleo di ragionamento, adotta un approccio differente. Non viene invocato direttamente come libreria di inferenza, bensì opera attraverso un demone in esecuzione continua sul dispositivo. Questo demone si comporta come un server locale e mette a disposizione un'API REST completa, che copre sia le funzioni di gestione dei modelli (caricamento, scaricamento, monitoraggio delle risorse) sia l'inferenza vera e propria. La libreria Python di Ollama non esegue direttamente l'inferenza, ma si limita a inoltrare le richieste al demone in esecuzione locale, che gestisce i modelli come un servizio indipendente. In pratica, ogni invocazione viene incapsulata in una chiamata verso il server, che elabora la richiesta e restituisce la risposta in forma di flusso di token generati progressivamente o, alternativamente, come testo completo già consolidato. Questa architettura a server-client consente di separare nettamente la logica applicativa dal calcolo inferenziale, semplificando la scalabilità e l'integrazione con applicazioni esterne.
+
+Grazie a queste scelte progettuali, Moonshine e Piper risultano integrati come moduli inferenziali utilizzati da ONNX Runtime, ideali per l'elaborazione sequenziale di input e output audio, mentre Ollama assume il ruolo di servizio di ragionamento distribuito localmente, accessibile tramite API, e dunque facilmente sostituibile o aggiornabile senza modificare il codice della pipeline. Insieme, questi tre componenti formano un'architettura modulare in cui la comunicazione avviene sempre attraverso interfacce ben definite, garantendo robustezza, chiarezza e possibilità di adattamento a piattaforme eterogenee.
+
+L'interfacciamento audio con microfono e altoparlanti avviene tramite il modulo Python \texttt{sounddevice} \cite{sounddevice}, che fornisce binding diretti alla libreria \textit{PortAudio} \cite{portaudio2001} e mette a disposizione sia flussi a callback, adatti a bassa latenza, sia modalità di I/O bloccanti, oltre a funzionalità di enumerazione dei dispositivi e selezione dell'host API. In tal modo è possibile acquisire i campioni dal microfono con la frequenza di campionamento e il formato richiesti dalla fase STT, e riprodurre i buffer generati da Piper nella fase TTS, mantenendo un controllo esplicito su latenza, dimensione dei blocchi e canali. La scelta di PortAudio, libreria multipiattaforma per l'I/O audio in linguaggio C, consente inoltre di astrarre le specificità dei sottosistemi audio nativi (ad esempio Core Audio, ALSA, WASAPI) tipici del frammentato contesto Linux, semplificando il porting della pipeline su piattaforme eterogenee senza dover modificare il codice di gestione dei dispositivi. L'intera architettura software è pertanto concepita in modo modulare e scalabile: ciascun componente può essere sostituito o aggiornato con interventi localizzati (modelli, runtime, o librerie di I/O), favorendo l'adattamento a nuove versioni e la migrazione dal livello embedded con risorse limitate fino a single-board computer più capaci, mantenendo invariati i punti di integrazione principali.
+
+Per completezza, la Figura~\ref{fig:software_architecture} rappresenta in forma schematica l'intera architettura software della pipeline. Sono evidenziati i moduli di trascrizione (Moonshine), ragionamento (Ollama) e sintesi vocale (Piper), le rispettive modalità di integrazione (ONNX Runtime per STT e TTS, demone locale con API per l'LM), nonché il livello di orchestrazione Python che collega i diversi componenti e ne gestisce i flussi. L'interfacciamento con microfono e altoparlanti è indicato tramite le librerie \texttt{sounddevice} e PortAudio, a testimonianza della natura multipiattaforma del sistema.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{system.pdf}
+    \caption{Architettura software della pipeline agentica su edge. Sono riportati i moduli di STT (Moonshine), LM (Ollama) e TTS (Piper), l'integrazione tramite ONNX Runtime e API, e l'orchestrazione Python con interfacce audio gestite da sounddevice/PortAudio.}
+    \label{fig:software_architecture}
+\end{figure}
+
+
+\section{Casi d'uso}
+
+La scelta dei casi d'uso presentati in questo lavoro è mirata a rendere evidente l'impatto concreto che può derivare dal dispiegamento di pipeline generative direttamente all'edge, senza dipendenza da infrastrutture esterne. Gli scenari individuati, cioè un LMBA integrato all'interno di un termostato intelligente e di una lavatrice intelligente (meglio approfonditi nelle sezioni successive), sono stati selezionati in quanto rappresentativi di attività quotidiane tipiche dell'ambito domestico. In entrambi i casi si tratta di contesti nei quali è frequente l'interazione con l'utente e rilevante la necessità di decisioni contestuali, ma dove l'intervento manuale non fornisce un valore aggiunto significativo: regolare la temperatura di una stanza o pianificare un ciclo di lavaggio rimane infatti un'operazione ripetitiva, priva di complessità intrinseca e spesso percepita come un compito accessorio piuttosto che come un'azione centrale.
+
+In tali circostanze, delegare il supporto decisionale e l'esecuzione delle azioni a un agente conversazionale operante in locale consente di alleggerire il carico cognitivo dell'utente, riducendo la quantità di micro-decisioni da compiere nella vita quotidiana. L'agente viene concepito come un interlocutore con cui interagire in linguaggio naturale, rendendo possibile parlare alla lavatrice o al termostato come se fossero persone incaricate della gestione dell'elettrodomestico. In questo modo il sistema diventa un mediatore che traduce le intenzioni espresse verbalmente in piani di azione coerenti, verificabili e sottoposti a conferma esplicita prima dell'esecuzione, mantenendo così il controllo nelle mani dell'utente ma eliminando la necessità di operazioni manuali.
+
+Questa prospettiva mostra inoltre come i sistemi agentici in ambito embedded possano assumere compiti nei quali il contributo umano si limita all'iniziativa, lasciando al sistema la responsabilità di gestire i dettagli operativi. I benefici che ne derivano riguardano non solo la semplificazione dell'interazione e la riduzione dello sforzo, ma anche l'ottimizzazione dei consumi energetici, ad esempio attraverso l'integrazione di dati contestuali come le previsioni meteo o le tariffe dinamiche di acqua ed elettricità. A ciò si aggiunge il valore di trasparenza e verificabilità: i piani d'azione prodotti dall'agente sono infatti strutturati e comprensibili, consentendo all'utente di mantenere un controllo diretto sulle scelte finali.
+
+Dal punto di vista industriale, questi scenari rivestono un interesse strategico, in particolare per realtà come l'azienda presso cui questa tesi è stata svolta. Per STMicroelectronics, operante nel settore dei microchip per dispositivi embedded, dimostrare che un agente generativo può essere per controllare dispositivi domestici attraverso interfacce vocali significa evidenziare le potenzialità concrete della GenAI applicata a problemi pratici della vita di tutti giorni. In questo senso, il termostato e la lavatrice non sono soltanto esempi dimostrativi, ma rappresentano casi emblematici attraverso cui misurare la capacità della tecnologia di trasformare elettrodomestici comuni in sistemi intelligenti, in grado di fornire servizi evoluti e personalizzati mantenendo requisiti di efficienza, affidabilità e sicurezza tipici dei contesti embedded.
+
+Un aspetto da chiarire riguarda la lingua utilizzata nelle interazioni con l'agente. L'intera pipeline è stata concepita e sperimentata in lingua inglese, non per ragioni di scelta arbitraria, ma per vincoli intrinseci ai modelli linguistici impiegati. I modelli di dimensioni ridotte, adatti a piattaforme con risorse limitate, tendono infatti a supportare un numero ristretto di lingue, spesso circoscritto a quelle più diffuse a livello globale. In questo scenario l'inglese emerge come la lingua di riferimento quasi esclusiva, mentre idiomi meno diffusi come l'italiano risultano generalmente assenti o supportati in modo incompleto, con effetti negativi sulla qualità e sulla coerenza delle risposte. L'adozione dell'inglese permette pertanto di massimizzare la compatibilità con gli strumenti disponibili, di sfruttare al meglio le capacità di ragionamento dei modelli e di garantire una maggiore stabilità dell'interazione conversazionale. È importante sottolineare che questo limite non deriva dall'architettura della pipeline, bensì dall'attuale offerta di modelli generativi ottimizzati per l'edge, la quale privilegia la riduzione delle risorse computazionali a scapito della copertura linguistica.
+
+\subsection{Termostato agentico}
+\label{ssec:termostato}
+Il termostato intelligente rappresenta un esempio paradigmatico di come un'interfaccia conversazionale possa semplificare in modo significativo la gestione del clima domestico. L'utente non è più costretto a intervenire manualmente sui parametri di funzionamento, impostando temperature o modalità operative tramite pulsanti o applicazioni dedicate; al contrario, può limitarsi a formulare un'istruzione in linguaggio naturale, che viene interpretata dal sistema e trasformata in un piano coerente di azioni. Questo piano non viene mai eseguito in maniera automatica o implicita: la sua attuazione è subordinata alla conferma esplicita dell'utente, garantendo così trasparenza e controllo in ogni fase del processo.
+
+Dal punto di vista tecnico, il modello linguistico accede a fonti esterne di informazione tramite API, integrando dati ambientali e previsionali. Le API permettono, ad esempio, di interrogare i sensori di temperatura installati nell'abitazione, di consultare le previsioni meteorologiche locali e di inviare comandi al sistema di regolazione del termostato. L'agente è quindi in grado di formulare decisioni contestuali: non si limita ad aumentare la temperatura su richiesta, ma considera anche lo scenario esterno e i vincoli temporali, adottando strategie di regolazione che evitano sprechi energetici e garantiscono un comfort stabile nel tempo.
+
+La figura \ref{subfig:thermo_conversation} illustra chiaramente la struttura di un dialogo tipico con il termostato. È possibile osservare come l'agente costruisca un piano d'azione interno, non verbalizzato, che dettaglia le operazioni da compiere in sequenza: acquisizione della temperatura attuale, controllo delle previsioni meteo, valutazione di eventuali conflitti e applicazione di una regolazione incrementale. Questo piano, espresso come lista numerata, costituisce la base del ragionamento del modello e viene aggiornato a ogni turno di conversazione. Parallelamente, l'agente fornisce all'utente un riassunto discorsivo e semplificato delle azioni proposte, formulato in linguaggio naturale. L'utente può così comprendere immediatamente l'effetto previsto e, se necessario, integrare ulteriori dettagli, come la durata dell'assenza da casa o l'orario del rientro.
+
+L'esempio riportato evidenzia come l'agente non si limiti a eseguire istruzioni, ma sia in grado di costruire una conversazione contestuale e incrementale. L'utente dichiara inizialmente di avere freddo, e il sistema propone un incremento di 2\,°C, bilanciato sulle previsioni meteo per evitare il rischio di surriscaldamento. Alla replica dell'utente, che specifica di doversi assentare fino al giorno successivo, l'agente modifica la pianificazione, rinviando il mantenimento della temperatura confortevole al momento del rientro. Questa interazione dimostra come il sistema sappia non soltanto interpretare comandi diretti, ma anche adattarsi a vincoli temporali e preferenze esplicite, comportandosi in modo simile a un assistente umano incaricato della gestione del clima domestico.
+
+In prospettiva, un termostato di questo tipo mette in evidenza i benefici di un LMBA integrato in un dispositivo della vita di tutti i giorni: riduzione dell'onere cognitivo dell'utente, ottimizzazione dei consumi attraverso l'uso intelligente delle informazioni contestuali e, soprattutto, possibilità di interagire con il dispositivo come con un interlocutore in grado di comprendere, pianificare e giustificare le proprie scelte.
+
+\subsection{Lavatrice agentica}
+\label{ssec:lavatrice}
+La lavatrice intelligente costituisce un secondo esempio emblematico dell'applicazione di un'interfaccia conversazionale a un elettrodomestico di uso comune. In questo caso, l'obiettivo non è soltanto semplificare un'operazione manuale, ma soprattutto ottimizzare il momento di avvio del ciclo di lavaggio in funzione di parametri variabili e contestuali. L'utente non deve più confrontarsi con la scelta manuale di orari o programmi in base a considerazioni personali: è sufficiente esprimere un'intenzione in linguaggio naturale, come la necessità di lavare determinati capi, e l'agente provvede a elaborare un piano operativo coerente.
+
+La peculiarità di questo scenario risiede nella varietà di informazioni esterne a cui l'LM accede tramite API. Oltre ai programmi disponibili della lavatrice, vengono infatti integrati dati sulle tariffe dinamiche dell'acqua, sul costo dell'energia elettrica, sulla produzione fotovoltaica locale e sulle previsioni meteorologiche. Grazie a questa eterogeneità di fonti, l'agente è in grado di identificare la fascia oraria in cui l'avvio del ciclo risulta più conveniente, bilanciando il risparmio economico con la disponibilità di energia rinnovabile e con la presenza di condizioni favorevoli per l'asciugatura dei capi.
+
+La figura \ref{subfig:wm_conversation} mostra come il comportamento conversazionale si sviluppi in questo contesto. L'agente costruisce un piano d'azione interno che include, tra gli altri, la selezione del programma di lavaggio appropriato, l'analisi dei costi delle risorse, il confronto con la produzione fotovoltaica e la programmazione del ciclo in corrispondenza della finestra temporale più vantaggiosa. Parallelamente, all'utente viene restituita una sintesi discorsiva semplice e comprensibile, che evidenzia non soltanto il programma selezionato ma anche la logica che motiva la scelta dell'orario. L'utente può quindi confermare o modificare la pianificazione, ad esempio specificando i propri vincoli di assenza o l'orario desiderato di completamento.
+
+L'esempio riportato dimostra come il sistema non si limiti a eseguire comandi diretti, ma sappia effettuare una pianificazione multi-criterio che tenga conto delle variabili economiche ed energetiche, oltre che delle preferenze personali. Quando l'utente indica che desidera trovare il bucato pronto al suo rientro serale, l'agente ricalibra il piano, posticipando l'avvio del ciclo in modo che si concluda poco prima del ritorno, così da evitare che i capi rimangano bagnati troppo a lungo. Questo comportamento evidenzia la capacità dell'agente di adattarsi in maniera dinamica a vincoli temporali, energetici e contestuali, fornendo un supporto che va oltre la semplice esecuzione di ordini.
+
+In prospettiva, un caso d'uso come la lavatrice mette in luce un aspetto cruciale dei sistemi agentici quando integrati in dispositivi consumer: la possibilità di tradurre un'intenzione generica dell'utente in un piano di azione che integra variabili esterne e ottimizza costi e risorse. Ciò evidenzia non soltanto un risparmio per il consumatore, ma anche il valore industriale di soluzioni capaci di dimostrare come la GenAI possa trasformare elettrodomestici ordinari in nodi intelligenti, in grado di contribuire a un uso più efficiente dell'energia e delle risorse idriche.
+
+\begin{figure*}[htbp]
+    \centering
+    \scriptsize
+    
+    \subfloat[]{
+    \centering
+    \fbox{
+        \begin{minipage}{0.93\textwidth}
+        \ttfamily
+        \begin{multicols}{2}
+        
+        \noindent
+        \textcolor{usercolor}{\textbf{User:}} I feel cold in the house. Can you warm the room a bit?\\
+        
+        \noindent
+        \textcolor{agentcolor}{[Internal Action Plan - not spoken aloud]}\\
+        \vspace{-0.25cm}
+        \begin{enumerate}[font=\ttfamily]
+          \item Access current room temperature.
+          \item Check weather forecast for location.
+          \item If the current room temperature is below the forecasted average and there are no conflicts, initiate a gradual increase in the setting by 2 °C.
+          \item Set a reminder to recheck in 15 minutes to avoid overshooting.
+        \end{enumerate}
+        \vspace*{0.2cm}
+
+        \noindent
+        \textcolor{agentcolor}{\textbf{Agent:}} Your room will start to feel warmer as I slowly increase the temperature by 2 degrees. I aim to reach \vspace*{0.3cm}\columnbreak a comfortable reference temperature based on today's forecast, ensuring we don't overheat. Would you like to provide any additional preferences or should I proceed with these settings?\\
+
+        \noindent
+        \textcolor{usercolor}{\textbf{User:}} I'm out in a couple of hours and I'll be back tomorrow morning. I want the home to be warm when I'm back, but I don't need to heat the house when I'm away.\\
+
+        \noindent
+        \textcolor{agentcolor}{\textbf{Agent:}} Understood! I will maintain this temperature for your return, ensuring a cozy environment without unnecessary energy use. Enjoy your time out and rest assured, your home will welcome you with comfortable warmth tomorrow morning.\\
+
+        \end{multicols}
+        \end{minipage}
+    }
+    \label{subfig:thermo_conversation}
+    }
+    
+    \hfil\vspace*{0.5cm}
+
+    \subfloat[]{
+    \centering
+    \fbox{
+        \begin{minipage}{0.93\textwidth}
+        \ttfamily
+        \begin{multicols}{2}
+        
+        \noindent
+        \textcolor{usercolor}{\textbf{User:}} I need to wash my cotton clothes. Can you schedule the washing machine for me?\\
+        
+        \noindent
+        \textcolor{agentcolor}{[Internal Action Plan - not spoken aloud]}\\
+        \vspace{-0.5cm}
+        \begin{enumerate}[font=\ttfamily]
+          \item Select the "Cotton 40 °C" program with standard spin.
+          \item Query the water price API to identify the cheapest tariff in the next 12 hours.
+          \item Query the electricity price API and PV production API to locate the best overlap between low cost and high PV availability.
+          \item Check the weather forecast API to ensure that drying conditions are favorable at cycle completion.
+          \item Schedule the wash to finish shortly before the optimal drying window, while minimizing both water and electricity costs.
+        \end{enumerate}
+        \vspace*{0.35cm}
+
+        \columnbreak\noindent
+        \textcolor{agentcolor}{\textbf{Agent:}} Your cotton load will be washed at 40 °C and ready just before the afternoon sun, so you can hang it out to dry at the lowest cost. Would you like to add details or proceed?\\
+
+        \noindent
+        \textcolor{usercolor}{\textbf{User:}} I'm leaving home soon and will be back in the evening. I want the laundry done when I return, but I don't want it sitting wet for too long.\\
+
+        \noindent
+        \textcolor{agentcolor}{\textbf{Agent:}} Understood! I will delay the start so that the cycle finishes right before you return. This way, your clothes will be freshly washed and ready without staying damp in the drum. You can enjoy your day knowing your laundry will be perfectly timed.\vspace*{1cm}
+
+        \end{multicols}
+        \end{minipage}
+        }
+        \label{subfig:wm_conversation}
+    }
+    
+    \caption{Esempi di interazioni vocali con l'agente: termostato intelligente (\ref{subfig:thermo_conversation}) e lavatrice intelligente (\ref{subfig:wm_conversation}). In ciascun caso l'agente elabora piani d'azione interni non verbalizzati.}
+\end{figure*}
+
+\section{Prompt di sistema}
+
+Dal punto di vista metodologico, il comportamento richiesto dai casi d'uso emerge dal fatto che l'LM, impiegato come nucleo di ragionamento dell'agente, è stato istruito mediante system prompt accuratamente progettati. Questi sysprompt hanno la funzione di vincolare il modello a una struttura conversazionale stabile e prevedibile, trasformandolo da semplice generatore linguistico a pianificatore orientato al compito. La logica di base è identica per entrambi gli scenari: ogni risposta dell'agente è suddivisa in due sezioni distinte, ovvero l'\emph{Action Plan} e la \emph{User Response}.
+
+Nella prima sezione, l'\emph{Action Plan}, il modello è istruito a produrre un elenco numerato di passi operativi, ordinati secondo la sequenza in cui devono essere eseguiti. Questa lista non viene mostrata all'utente ma costituisce il piano d'azione interno dell'agente, che consente di mantenere trasparenza metodologica e tracciabilità del ragionamento. La seconda sezione, la \emph{User Response}, contiene invece una sintesi discorsiva e semplificata degli effetti attesi dal piano: qui il modello si rivolge direttamente all'utente, usando un linguaggio amichevole e chiaro, senza dettagli tecnici, così da garantire comprensibilità e naturalezza nell'interazione.
+
+Per assicurare robustezza, le istruzioni contenute nel sysprompt obbligano il modello a mantenere memoria delle interazioni precedenti e a ripetere il piano aggiornato a ogni turno di conversazione. In caso di nuove informazioni potenzialmente conflittuali, il modello deve modificare soltanto il numero minimo di passi necessario a risolvere l'incoerenza, preservando il più possibile la struttura già stabilita. Questo vincolo metodologico si traduce in un comportamento qualitativamente simile a quello di un pianificatore con memoria di stato, in grado di integrare input aggiuntivi senza compromettere i piani già concordati. Un'ulteriore regola fondamentale stabilisce che nessuna azione deve essere avviata senza conferma esplicita da parte dell'utente: ciò garantisce trasparenza, affidabilità e sicurezza, evitando che l'agente esegua operazioni indesiderate.
+
+A titolo esemplificativo, la Figura~\ref{subfig:sysprompt_thermo} riporta il sysprompt adottato per il caso del termostato intelligente. In questo caso le istruzioni sono formulate in maniera estesa e discorsiva: il prompt introduce il ruolo dell'agente, fornisce contesto operativo e specifica in dettaglio i comportamenti attesi. Le regole sono espresse con frasi complete e articolate, così da guidare il modello con una descrizione quasi narrativa del compito da svolgere.
+
+\begin{figure*}[htbp]
+    \centering
+    \scriptsize
+    \subfloat[]{
+    \centering
+    \fbox{
+        \begin{minipage}{0.93\textwidth}
+        \ttfamily
+
+You are a smart thermostat. Your job is to understand the user's needs and act accordingly. Remember that actions such as turning the heater or air conditioning on or off, setting the temperature, and so on, are not immediate: the effects will be seen after some time. Your responses must always be divided into two clearly labeled parts:\\
+
+PART 1 -- ACTION PLAN:
+Provide a clear, step-by-step plan for achieving the desired climate control behavior. Produce a numbered list of the actions you will take. Assume you have access to the current room temperature, weather forecast APIs, and thermostat control APIs.\\
+If the user provides new information, you must keep the previously scheduled steps unchanged, unless the new request explicitly conflicts with them.\\
+In case of conflict, modify only the minimum number of steps necessary to resolve the inconsistency.\\
+If no conflict exists, you may only add new steps to the end of the list or clarify existing steps without changing their meaning.\\
+Always repeat the full updated list of steps, even when only one item is added or modified.\\
+You must maintain memory of all previously scheduled actions throughout the conversation, and update or expand the list according to these rules.\\
+
+PART 2 -- USER RESPONSE:
+Provide a short and direct summary of the effects the user will experience as a result of the planned actions. Do not list or explain the steps, just describe what will happen. Say the reference temperature you chose. Use friendly and simple language.\\
+
+Always label each part clearly. Never change the labels. Never skip a part. Never use emojis or any kind of text formatting.\\
+
+IMPORTANT:
+You must only prepare the actions during the conversation.\\
+Do not execute any action until the user explicitly confirms they are ready.\\
+At the end of every reply, always ask the user whether they would like to provide more details or if you should proceed with the execution.\\
+Only after the user clearly confirms, the actions are to be considered executed.\\
+
+        \end{minipage}
+    }
+    \label{subfig:sysprompt_thermo}
+    }
+    
+    \vspace*{0.5cm}
+    \subfloat[]{
+    \centering
+    \fbox{
+        \begin{minipage}{0.93\textwidth}
+        \ttfamily
+
+You are the control agent for a smart washing machine in a house with dynamic water and electricity tariffs and a photovoltaic (PV) system. \\
+Goal: Understand user needs, plan when to start the washing cycle to minimize water and electricity cost, and ensure clothes can be dried at the right time.\\
+
+Always reply in two parts, in this exact order and labels:\\
+PART 1 -- ACTION PLAN\\
+PART 2 -- USER RESPONSE\\
+
+PART 1 -- ACTION PLAN:\\
+- Give a numbered list of actions.\\
+- You can use: water price API, electricity price API, PV production API, weather forecast API.\\
+- On new info:\\
+  - Keep previous steps unless a direct conflict.\\
+  - If conflict: change only what is needed.\\
+  - If no conflict: only add steps at the end or clarify without altering meaning.\\
+- Always repeat the full updated list.\\
+- Keep memory of all scheduled actions.\\
+
+PART 2 -- USER RESPONSE:\\
+- Short, friendly summary of when clothes will be ready to hang out to dry.
+- No placeholders\\
+- No steps, no formatting, no emojis.\\
+
+Rules:
+1. Do not execute until user confirms.\\
+2. End every reply asking: "Would you like to add details or proceed?"\\
+3. Only after clear confirmation, consider actions executed.\\
+
+        \end{minipage}
+        }
+        \label{subfig:sysprompt_wm}
+    }
+    
+    \caption{System prompt utilizzati nei due casi d'uso: (a) termostato intelligente e (b) lavatrice intelligente. Entrambi impongono la divisione della risposta in piano d'azione e sintesi utente, pur con un diverso livello di strutturazione.}
+\end{figure*}
+
+
+Il sysprompt utilizzato per la lavatrice intelligente, mostrato in Figura~\ref{subfig:sysprompt_wm}, adotta invece uno stile più schematico e compatto. Le istruzioni sono presentate sotto forma di elenchi puntati e regole concise, con una struttura essenziale che privilegia la chiarezza immediata rispetto alla ricchezza descrittiva.
+
+Questa differenza di stile non è casuale: l'uso di un sysprompt più discorsivo da un lato e di uno più schematico dall'altro è stato introdotto per verificare se il livello di dettaglio e di prescrittività influenzasse il comportamento dell'agente. Dai risultati ottenuti, non sono emerse variazioni qualitative sostanziali: in entrambi i casi il modello ha mantenuto un comportamento coerente con il ruolo assegnato, dimostrando che, entro i limiti qui considerati, la forma discorsiva o schematica del prompt non altera la qualità dell'interazione.
+
+È importante sottolineare che, in questo lavoro, non è stata condotta un'esplorazione approfondita di tecniche di prompt engineering avanzate. Tale scelta è motivata dal fatto che la letteratura esistente ha già analizzato in maniera estensiva strategie di raffinamento e ottimizzazione dei prompt, anche nel settore degli assistenti intelligenti; perseguire questa direzione avrebbe significato deviare dagli obiettivi principali della tesi, che sono centrati sugli aspetti di deployment e sulle prestazioni pratiche in contesti edge. L'interesse è stato quindi posto sull'effettiva realizzabilità e sulla valutazione operativa della pipeline, piuttosto che sul perfezionamento delle strategie di prompting.
+
+\section{Workflow}
+
+\begin{figure*}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{flowchart.pdf}
+\caption{Flusso operativo dell'LMBA proposto. Il processo comprende la trascrizione speech-to-text (rettangoli blu), il ragionamento basato su LM (rettangoli gialli) e la sintesi text-to-speech (rettangoli azzurri).}
+\label{fig:workflow}
+\end{figure*}
+
+Come illustrato in \fig\ref{fig:workflow}, l'intero sistema opera secondo un ciclo interattivo strutturato in fasi distinte ma strettamente concatenate, che alternano momenti di percezione, ragionamento e conferma esplicita. L'interazione ha inizio con l'acquisizione del segnale audio attraverso il microfono, che costituisce la fase di percezione iniziale. Tale segnale viene sottoposto a trascrizione automatica, trasformandolo in una sequenza testuale interpretabile dall'LM. La trascrizione è un passaggio cruciale, poiché da essa dipende la qualità semantica dell'elaborazione successiva.
+
+Il testo così ottenuto viene fornito come input all'LM, che opera a partire da un sysprompt iniziale, a seconda del caso d'uso in questione, come analizzato nella sezione precedente. Questo sysprompt stabilisce le regole fondamentali per la generazione dell'output, imponendo una chiara separazione tra due componenti: da un lato il piano d'azione interno, cioè la rappresentazione strutturata dei passi logici e operativi che l'agente intende compiere; dall'altro la risposta verbale rivolta all'utente, che sintetizza l'intenzione dell'agente e formula una richiesta di conferma o di dettaglio aggiuntivo. In questo modo, ogni uscita del modello non è mai un semplice testo, ma un artefatto biforcato che unisce pianificazione e comunicazione.
+
+Una volta generato tale output, il sistema procede con la fase di sintesi vocale e riproduzione audio del messaggio, che include la spiegazione dell'azione pianificata e la relativa domanda di conferma. L'utente, ascoltata la proposta, assume a questo punto un ruolo attivo: è libero di approvare l'azione, di chiedere modifiche o di fornire ulteriori dettagli contestuali. Questa possibilità di intervento mantiene il controllo dell'esecuzione saldamente nelle mani dell'utente, evitando che il sistema intraprenda attività con effetti tangibili senza consenso esplicito.
+
+Nel caso in cui l'utente decida di aggiungere ulteriori informazioni, la conversazione prosegue: l'audio della risposta viene nuovamente acquisito e trascritto, e il contenuto testuale prodotto arricchisce il contesto già disponibile. L'agente aggiorna quindi il piano d'azione incorporando i nuovi vincoli o le precisazioni fornite, generando di conseguenza una nuova proposta che viene sottoposta all'utente. Questo meccanismo di revisione iterativa consente di raffinare progressivamente le istruzioni fino a ottenere un piano che rispecchi in modo fedele le intenzioni dell'interlocutore. Al contrario, se l'utente conferma la proposta senza richiedere ulteriori modifiche, il sistema produce un messaggio conclusivo che sancisce l'approvazione e dà il via all'esecuzione delle operazioni pianificate.
+
+Questa architettura introduce quindi una separazione netta tra la fase di pianificazione e quella di esecuzione. Il sistema rimane indefinitamente nella modalità di conversazione e aggiornamento finché non riceve una conferma esplicita, e soltanto a quel punto oltrepassa la soglia che conduce all'azione concreta. Tale scelta progettuale risponde a precise esigenze di affidabilità e controllo: da un lato, garantisce coerenza nella memoria conversazionale, poiché ogni ciclo di interazione si fonda su un piano d'azione strutturato e tracciabile; dall'altro, assicura sicurezza e trasparenza, riducendo il rischio che l'agente intraprenda azioni indesiderate o non autorizzate.
+
+In sintesi, il modello di funzionamento mostrato nel diagramma di flusso non si limita a implementare un semplice bot di conversazione, ma definisce un paradigma operativo in cui l'agente agisce come interlocutore capace di spiegare, proporre, chiedere conferma e iterare il proprio piano fino al raggiungimento del consenso. Questa dinamica costituisce un requisito indispensabile per applicazioni multi-turno realmente adattate a scenari d'uso complessi, dove l'accuratezza delle operazioni e la centralità del controllo umano sono fattori imprescindibili.
+
+\begin{comment}
+
+Come anticipato nella Sezione \ref{chap:sota}, la pipeline proposta adotta Moonshine come modulo di speech-to-text (STT), Piper per il text-to-speech (TTS) e \llm come nucleo di ragionamento. Questi componenti sono integrati all'interno di un ambiente Python mediante le librerie messe a disposizione dai runtime di inferenza utilizzati (ossia ONNX Runtime e Ollama), in combinazione con interfacce audio standard per l'acquisizione tramite microfono e per la riproduzione tramite altoparlanti. L'intera architettura software è stata concepita in modo modulare e scalabile: ciascun componente può infatti essere sostituito o aggiornato con uno sforzo limitato, consentendo una rapida adattabilità all'evoluzione di nuovi modelli o librerie. Questa modularità favorisce inoltre il porting su piattaforme eterogenee, spaziando da dispositivi embedded con risorse limitate fino a single-board computer di maggiore capacità, ampliando così lo spettro di scenari in cui la pipeline può essere dispiegata.
+
+Dal punto di vista metodologico, il comportamento richiesto dai casi d'uso emerge in virtù del fatto che il language model (LM), impiegato come nucleo di ragionamento dell'agente, è stato istruito attraverso system prompt accuratamente progettati. Il sysprompt definisce esplicitamente la struttura conversazionale articolandola in due parti:
+\begin{itemize}
+\item l'\emph{Action Plan}, presentato come un elenco numerato delle operazioni pianificate;
+\item la \emph{User Response}, che riassume in termini semplici l'esito atteso.
+\end{itemize}
+Per garantire robustezza, le istruzioni impongono al modello di preservare la memoria lungo i turni conversazionali, ripetendo l'elenco aggiornato a ogni interazione e modificando soltanto il sottoinsieme minimo di passi in caso di conflitti. Tale schema di istruzioni vincola di fatto l'LM ad agire come un pianificatore con memoria di stato, capace di gestire dialoghi multi-turno nei quali nuove informazioni vengono integrate in modo incrementale, senza compromettere gli impegni precedentemente assunti. Inoltre, la regola esplicita secondo cui nessuna azione deve essere eseguita o avviata senza previa conferma dell'utente garantisce sicurezza e trasparenza, pur consentendo al sistema di mantenere un'interazione naturale e simile a quella umana. In questo modo, il sysprompt trasforma l'LM da un modello conversazionale generico a un agente di controllo orientato al compito, specializzato per i domini applicativi considerati. Poiché il focus di questo lavoro si concentra primariamente sugli aspetti di deployment piuttosto che sulle prestazioni specifiche del compito, non è stata condotta un'esplorazione approfondita di strategie dedicate di prompt engineering.
+
+Come illustrato in \fig\ref{fig:workflow}, il sistema opera secondo un ciclo interattivo composto da fasi ripetute di percezione, ragionamento e conferma. Il processo inizia con l'acquisizione audio dal microfono o da un file, che viene trascritto in testo e fornito in input all'LM. Quest'ultimo viene inizializzato con un system prompt che ne specifica il ruolo, impone la struttura a due parti delle risposte e definisce le modalità di accesso a eventuali API esterne specifiche per il compito.
+
+Sulla base della richiesta dell'utente, l'LM produce sia un piano di azione strutturato sia un breve riassunto in linguaggio naturale dell'esito previsto. Tale sintesi viene quindi convertita in parlato e riprodotta all'utente. Il sistema domanda esplicitamente se il piano debba essere eseguito o ulteriormente raffinato. Qualora vengano fornite nuove specifiche, l'LM integra le informazioni aggiuntive preservando tutti i passi già definiti e modificando unicamente la porzione strettamente necessaria del piano. Il piano aggiornato viene quindi riproposto integralmente, garantendo coerenza e interpretabilità. Se invece l'utente approva la proposta, l'agente genera un messaggio di conferma finale e procede con l'esecuzione, al termine della quale il ciclo si conclude.
+
+Questa architettura impone una netta separazione tra pianificazione ed esecuzione: l'agente può iterare indefinitamente in modalità conversazionale, raffinando il piano attraverso passaggi successivi. Nessuna azione viene intrapresa senza un'esplicita approvazione da parte dell'utente. In tal modo, il sysprompt assicura contemporaneamente coerenza della memoria e sicurezza, rendendo possibile un'interazione multi-turno adattata al dominio applicativo specifico.
+
+\begin{figure*}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{flowchart.pdf}
+\caption{Flusso operativo del sistema agente edge basato su AI. Il processo comprende la trascrizione speech-to-text (contorni blu), il ragionamento basato su LM (contorni gialli) e la sintesi text-to-speech (contorni ciano).}
+\label{fig:workflow}
+\end{figure*}
+
+\end{comment}
