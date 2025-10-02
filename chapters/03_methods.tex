@@ -1,6 +1,34 @@
 \chapter{Metodologia}
 \label{chap:methods}
 
+In questo capitolo si introduce l'impostazione metodologica adottata per la progettazione e il dispiegamento di un LMBA eseguibile interamente on-device in contesti edge. Dopo avere esplicitato i requisiti funzionali e non funzionali viene descritta l'architettura software che integra Moonshine come modulo STT e Piper per il TTS tramite ONNX Runtime, con Granite 3.3 impiegato come nucleo di ragionamento accessibile via API locali fornite da Ollama. La sezione successiva formalizza due casi d'uso rappresentativi in ambito domestico (termostato e lavatrice), nei quali l'agente pianifica sequenze di azioni contestuali a partire da istruzioni in linguaggio naturale. Si presentano poi i system prompt che vincolano la struttura delle risposte in piano d'azione e sintesi per l'utente, garantendo tracciabilità del ragionamento e conferma esplicita prima dell'esecuzione. Infine, viene illustrato il workflow end-to-end della pipeline, dalla cattura del segnale audio alla generazione vocale della risposta, evidenziando le interfacce tra i moduli e le scelte implementative che consentono di bilanciare latenza, robustezza e portabilità.
+
+\section{Requisiti per il sistema}
+
+La sfida affrontata in questo lavoro consiste nell'abilitare dispositivi di uso quotidiano all'esecuzione di LMBA, così da renderli capaci di operare in maniera autonoma direttamente all'edge e di offrire all'utente un'interfaccia conversazionale in linguaggio naturale interamente locale. In questo scenario, l'agente deve saper comprendere le richieste dell'utente, applicare strategie di ragionamento multi-step per trasformare obiettivi complessi in sequenze di azioni mirate e restituire risposte vocali senza ricorrere a servizi cloud. Tale approccio consente di ottenere continuità operativa anche in assenza di connettività di rete e una maggiore protezione dei dati personali, mantenendo al tempo stesso un'interazione naturale e fluida.
+
+Per soddisfare i vincoli tipici dei prodotti consumer e al tempo stesso supportare un'interazione vocale naturale, sono stati definiti alcuni requisiti progettuali fondamentali, riportati di seguito.
+
+\begin{enumerate}
+  \item \textit{Inferenza interamente on-device, senza dipendenze dal cloud.}
+  L'intero flusso di elaborazione deve essere eseguito localmente: acquisizione ed elaborazione del segnale audio, riconoscimento del parlato, interpretazione semantica, pianificazione delle azioni e sintesi vocale della risposta. Ciò implica la selezione di modelli di dimensioni ridotte e compatibili con le risorse disponibili, l'impiego di tecniche di compressione e l'ottimizzazione delle pipeline per ridurre al minimo la latenza.
+
+  \item \textit{Uso della rete solo per informazioni non disponibili in locale.}
+  La connettività deve essere utilizzata esclusivamente per l'accesso a contenuti aggiornati o a risorse informative non residenti sul dispositivo, senza che l'agente dipenda da essa per le operazioni fondamentali. In questo modo, l'uso della rete rimane un supporto accessorio che arricchisce le capacità del sistema, preservandone però l'autonomia operativa e garantendo una fruizione coerente anche in condizioni di connettività limitata.
+
+  \item \textit{Portabilità su piattaforme eterogenee con minima personalizzazione.}
+  La soluzione deve poter essere trasferita con facilità tra diversi sistemi hardware e software, riducendo al minimo gli adattamenti specifici. Per raggiungere tale obiettivo è utile ricorrere a runtime di inferenza portabili, formati standardizzati di modello e interfacce modulari verso eventuali acceleratori hardware, in modo da limitare la configurazione al solo mapping delle risorse.
+
+  \item \textit{Supporto a dialoghi multi-turno con mantenimento del contesto.}
+  L'agente deve essere in grado di sostenere conversazioni articolate su più turni, preservando lo stato del dialogo anche in presenza di vincoli stringenti in termini di memoria e potenza di calcolo. Ciò implica la necessità di mantenere una rappresentazione coerente del contesto conversazionale, così da garantire continuità e fluidità nell'interazione, pur operando entro i limiti imposti dalle risorse disponibili sul dispositivo.
+
+  \item \textit{Supervisione umana nelle azioni potenzialmente critiche.}
+  Le operazioni che possono avere conseguenze sul mondo fisico devono essere eseguite solo dopo una conferma esplicita da parte dell'utente. In questo modo si garantisce che le decisioni più delicate rimangano sotto il diretto controllo umano, preservando affidabilità e mantenendo la supervisione costante sul comportamento dell'agente.
+
+\end{enumerate}
+
+Nel loro insieme, questi requisiti tracciano il profilo di un agente conversazionale concepito per operare in autonomia sul dispositivo, con l'obiettivo di ridurre al minimo le dipendenze esterne e di assicurare un utilizzo efficiente delle risorse disponibili. L'intento è quello di predisporre una base progettuale che favorisca un'interazione vocale naturale e, al tempo stesso, permetta la portabilità su diverse piattaforme edge, pur entro i limiti imposti dal contesto tecnologico.
+
 \section{Architettura di sistema}
 
 Come anticipato nella Sezione \ref{chap:sota}, la pipeline proposta adotta Moonshine come modulo di STT, Piper per il TTS e \llm come nucleo di ragionamento. I tre componenti vengono orchestrati in ambiente Python, ma il loro funzionamento presenta caratteristiche distinte che meritano di essere descritte con maggiore dettaglio.
@@ -62,17 +90,17 @@ In prospettiva, un caso d'uso come la lavatrice mette in luce un aspetto crucial
 \begin{figure*}[htbp]
     \centering
     \scriptsize
-    
+
     \subfloat[]{
     \centering
     \fbox{
         \begin{minipage}{0.93\textwidth}
         \ttfamily
         \begin{multicols}{2}
-        
+
         \noindent
         \textcolor{usercolor}{\textbf{User:}} I feel cold in the house. Can you warm the room a bit?\\
-        
+
         \noindent
         \textcolor{agentcolor}{[Internal Action Plan - not spoken aloud]}\\
         \vspace{-0.25cm}
@@ -98,7 +126,7 @@ In prospettiva, un caso d'uso come la lavatrice mette in luce un aspetto crucial
     }
     \label{subfig:thermo_conversation}
     }
-    
+
     \hfil\vspace*{0.5cm}
 
     \subfloat[]{
@@ -107,10 +135,10 @@ In prospettiva, un caso d'uso come la lavatrice mette in luce un aspetto crucial
         \begin{minipage}{0.93\textwidth}
         \ttfamily
         \begin{multicols}{2}
-        
+
         \noindent
         \textcolor{usercolor}{\textbf{User:}} I need to wash my cotton clothes. Can you schedule the washing machine for me?\\
-        
+
         \noindent
         \textcolor{agentcolor}{[Internal Action Plan - not spoken aloud]}\\
         \vspace{-0.5cm}
@@ -137,7 +165,7 @@ In prospettiva, un caso d'uso come la lavatrice mette in luce un aspetto crucial
         }
         \label{subfig:wm_conversation}
     }
-    
+
     \caption{Esempi di interazioni vocali con l'agente: termostato intelligente (\ref{subfig:thermo_conversation}) e lavatrice intelligente (\ref{subfig:wm_conversation}). In ciascun caso l'agente elabora piani d'azione interni non verbalizzati.}
 \end{figure*}
 
@@ -185,7 +213,7 @@ Only after the user clearly confirms, the actions are to be considered executed.
     }
     \label{subfig:sysprompt_thermo}
     }
-    
+
     \vspace*{0.5cm}
     \subfloat[]{
     \centering
@@ -224,7 +252,7 @@ Rules:
         }
         \label{subfig:sysprompt_wm}
     }
-    
+
     \caption{System prompt utilizzati nei due casi d'uso: (a) termostato intelligente e (b) lavatrice intelligente. Entrambi impongono la divisione della risposta in piano d'azione e sintesi utente, pur con un diverso livello di strutturazione.}
 \end{figure*}
 
@@ -237,14 +265,14 @@ Questa differenza di stile non è casuale: l'uso di un sysprompt più discorsivo
 
 \section{Workflow}
 
+Come illustrato in \fig\ref{fig:workflow}, l'intero sistema opera secondo un ciclo interattivo strutturato in fasi distinte ma strettamente concatenate, che alternano momenti di percezione, ragionamento e conferma esplicita. L'interazione ha inizio con l'acquisizione del segnale audio attraverso il microfono, che costituisce la fase di percezione iniziale. Tale segnale viene sottoposto a trascrizione automatica, trasformandolo in una sequenza testuale interpretabile dall'LM. La trascrizione è un passaggio cruciale, poiché da essa dipende la qualità semantica dell'elaborazione successiva.
+
 \begin{figure*}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{flowchart.pdf}
 \caption{Flusso operativo dell'LMBA proposto. Il processo comprende la trascrizione speech-to-text (rettangoli blu), il ragionamento basato su LM (rettangoli gialli) e la sintesi text-to-speech (rettangoli azzurri).}
 \label{fig:workflow}
 \end{figure*}
-
-Come illustrato in \fig\ref{fig:workflow}, l'intero sistema opera secondo un ciclo interattivo strutturato in fasi distinte ma strettamente concatenate, che alternano momenti di percezione, ragionamento e conferma esplicita. L'interazione ha inizio con l'acquisizione del segnale audio attraverso il microfono, che costituisce la fase di percezione iniziale. Tale segnale viene sottoposto a trascrizione automatica, trasformandolo in una sequenza testuale interpretabile dall'LM. La trascrizione è un passaggio cruciale, poiché da essa dipende la qualità semantica dell'elaborazione successiva.
 
 Il testo così ottenuto viene fornito come input all'LM, che opera a partire da un sysprompt iniziale, a seconda del caso d'uso in questione, come analizzato nella sezione precedente. Questo sysprompt stabilisce le regole fondamentali per la generazione dell'output, imponendo una chiara separazione tra due componenti: da un lato il piano d'azione interno, cioè la rappresentazione strutturata dei passi logici e operativi che l'agente intende compiere; dall'altro la risposta verbale rivolta all'utente, che sintetizza l'intenzione dell'agente e formula una richiesta di conferma o di dettaglio aggiuntivo. In questo modo, ogni uscita del modello non è mai un semplice testo, ma un artefatto biforcato che unisce pianificazione e comunicazione.
 
@@ -255,29 +283,3 @@ Nel caso in cui l'utente decida di aggiungere ulteriori informazioni, la convers
 Questa architettura introduce quindi una separazione netta tra la fase di pianificazione e quella di esecuzione. Il sistema rimane indefinitamente nella modalità di conversazione e aggiornamento finché non riceve una conferma esplicita, e soltanto a quel punto oltrepassa la soglia che conduce all'azione concreta. Tale scelta progettuale risponde a precise esigenze di affidabilità e controllo: da un lato, garantisce coerenza nella memoria conversazionale, poiché ogni ciclo di interazione si fonda su un piano d'azione strutturato e tracciabile; dall'altro, assicura sicurezza e trasparenza, riducendo il rischio che l'agente intraprenda azioni indesiderate o non autorizzate.
 
 In sintesi, il modello di funzionamento mostrato nel diagramma di flusso non si limita a implementare un semplice bot di conversazione, ma definisce un paradigma operativo in cui l'agente agisce come interlocutore capace di spiegare, proporre, chiedere conferma e iterare il proprio piano fino al raggiungimento del consenso. Questa dinamica costituisce un requisito indispensabile per applicazioni multi-turno realmente adattate a scenari d'uso complessi, dove l'accuratezza delle operazioni e la centralità del controllo umano sono fattori imprescindibili.
-
-\begin{comment}
-
-Come anticipato nella Sezione \ref{chap:sota}, la pipeline proposta adotta Moonshine come modulo di speech-to-text (STT), Piper per il text-to-speech (TTS) e \llm come nucleo di ragionamento. Questi componenti sono integrati all'interno di un ambiente Python mediante le librerie messe a disposizione dai runtime di inferenza utilizzati (ossia ONNX Runtime e Ollama), in combinazione con interfacce audio standard per l'acquisizione tramite microfono e per la riproduzione tramite altoparlanti. L'intera architettura software è stata concepita in modo modulare e scalabile: ciascun componente può infatti essere sostituito o aggiornato con uno sforzo limitato, consentendo una rapida adattabilità all'evoluzione di nuovi modelli o librerie. Questa modularità favorisce inoltre il porting su piattaforme eterogenee, spaziando da dispositivi embedded con risorse limitate fino a single-board computer di maggiore capacità, ampliando così lo spettro di scenari in cui la pipeline può essere dispiegata.
-
-Dal punto di vista metodologico, il comportamento richiesto dai casi d'uso emerge in virtù del fatto che il language model (LM), impiegato come nucleo di ragionamento dell'agente, è stato istruito attraverso system prompt accuratamente progettati. Il sysprompt definisce esplicitamente la struttura conversazionale articolandola in due parti:
-\begin{itemize}
-\item l'\emph{Action Plan}, presentato come un elenco numerato delle operazioni pianificate;
-\item la \emph{User Response}, che riassume in termini semplici l'esito atteso.
-\end{itemize}
-Per garantire robustezza, le istruzioni impongono al modello di preservare la memoria lungo i turni conversazionali, ripetendo l'elenco aggiornato a ogni interazione e modificando soltanto il sottoinsieme minimo di passi in caso di conflitti. Tale schema di istruzioni vincola di fatto l'LM ad agire come un pianificatore con memoria di stato, capace di gestire dialoghi multi-turno nei quali nuove informazioni vengono integrate in modo incrementale, senza compromettere gli impegni precedentemente assunti. Inoltre, la regola esplicita secondo cui nessuna azione deve essere eseguita o avviata senza previa conferma dell'utente garantisce sicurezza e trasparenza, pur consentendo al sistema di mantenere un'interazione naturale e simile a quella umana. In questo modo, il sysprompt trasforma l'LM da un modello conversazionale generico a un agente di controllo orientato al compito, specializzato per i domini applicativi considerati. Poiché il focus di questo lavoro si concentra primariamente sugli aspetti di deployment piuttosto che sulle prestazioni specifiche del compito, non è stata condotta un'esplorazione approfondita di strategie dedicate di prompt engineering.
-
-Come illustrato in \fig\ref{fig:workflow}, il sistema opera secondo un ciclo interattivo composto da fasi ripetute di percezione, ragionamento e conferma. Il processo inizia con l'acquisizione audio dal microfono o da un file, che viene trascritto in testo e fornito in input all'LM. Quest'ultimo viene inizializzato con un system prompt che ne specifica il ruolo, impone la struttura a due parti delle risposte e definisce le modalità di accesso a eventuali API esterne specifiche per il compito.
-
-Sulla base della richiesta dell'utente, l'LM produce sia un piano di azione strutturato sia un breve riassunto in linguaggio naturale dell'esito previsto. Tale sintesi viene quindi convertita in parlato e riprodotta all'utente. Il sistema domanda esplicitamente se il piano debba essere eseguito o ulteriormente raffinato. Qualora vengano fornite nuove specifiche, l'LM integra le informazioni aggiuntive preservando tutti i passi già definiti e modificando unicamente la porzione strettamente necessaria del piano. Il piano aggiornato viene quindi riproposto integralmente, garantendo coerenza e interpretabilità. Se invece l'utente approva la proposta, l'agente genera un messaggio di conferma finale e procede con l'esecuzione, al termine della quale il ciclo si conclude.
-
-Questa architettura impone una netta separazione tra pianificazione ed esecuzione: l'agente può iterare indefinitamente in modalità conversazionale, raffinando il piano attraverso passaggi successivi. Nessuna azione viene intrapresa senza un'esplicita approvazione da parte dell'utente. In tal modo, il sysprompt assicura contemporaneamente coerenza della memoria e sicurezza, rendendo possibile un'interazione multi-turno adattata al dominio applicativo specifico.
-
-\begin{figure*}[htbp]
-\centering
-\includegraphics[width=0.95\textwidth]{flowchart.pdf}
-\caption{Flusso operativo del sistema agente edge basato su AI. Il processo comprende la trascrizione speech-to-text (contorni blu), il ragionamento basato su LM (contorni gialli) e la sintesi text-to-speech (contorni ciano).}
-\label{fig:workflow}
-\end{figure*}
-
-\end{comment}

@@ -1,5 +1,64 @@
 \chapter{Risultati sperimentali}
 \label{chap:impl}
 
+\section{Dispositivi e accelerazione hardware}
 
+Negli ultimi anni la crescente diffusione di sistemi di AI in ambito embedded ha reso necessario comprendere in che misura tali tecnologie possano essere realmente dispiegate su piattaforme eterogenee, caratterizzate da differenti vincoli in termini di potenza di calcolo, consumo energetico e disponibilità di memoria. In questo contesto, l'attenzione si è progressivamente spostata non soltanto sulle prestazioni algoritmiche in senso stretto, ma anche sulla capacità delle soluzioni proposte di adattarsi a scenari d'uso concreti, che spaziano dai dispositivi portatili di fascia alta fino ai microcontrollori destinati a sistemi a bassissimo consumo. Tale prospettiva si inserisce in una più ampia linea di ricerca che mira a valutare la portabilità dei modelli di AI e la loro effettiva utilizzabilità al di fuori di ambienti di calcolo general-purpose o ad alte prestazioni.
+
+Alla luce di tali considerazioni, la pipeline presentata in questo lavoro è stata implementata e testata su tre differenti dispositivi di tipo consumer, accuratamente selezionati al fine di rappresentare un insieme quanto più possibile variegato di piattaforme embedded. Questa scelta metodologica permette di condurre un'analisi comparativa che abbraccia uno spettro ampio di architetture, comprendente da un lato le soluzioni edge AI di fascia alta, dotate di acceleratori hardware dedicati, e dall'altro i sistemi basati su microcontrollori a risorse fortemente limitate. In tal modo, si ottiene una valutazione che non si limita a descrivere le prestazioni in condizioni ideali, ma che mette in luce la reale possibilità di dispiegamento della pipeline in scenari eterogenei.
+
+L'obiettivo perseguito attraverso tale approccio è quello di osservare e quantificare come diverse architetture hardware siano in grado di affrontare compiti di tipo vocale e generativo, mantenendo condizioni di test comparabili e replicabili. I risultati che emergono da questa analisi non forniscono soltanto una misura del livello prestazionale raggiungibile, ma consentono anche di individuare i compromessi richiesti da ciascun contesto e le eventuali limitazioni operative che si manifestano al variare della piattaforma considerata.
+
+\subsection{Nvidia Jetson AGX Orin}
+
+Il primo dispositivo selezionato per la sperimentazione è il \emph{Nvidia Jetson AGX Orin Developer Kit}, che rappresenta una delle soluzioni più complete e potenti oggi disponibili nell'ambito delle piattaforme embedded orientate all'intelligenza artificiale. Tale dispositivo si configura come un kit di sviluppo progettato specificamente per applicazioni di edge AI, ma che, per livello di integrazione e capacità computazionale, si colloca al confine tra sistemi embedded avanzati e architetture di tipo workstation. L'unità integra infatti una GPU basata sull'architettura Nvidia Ampere, dotata di 2048 core CUDA e 64 Tensor Cores, affiancata da una CPU ARM Cortex-A78AE a 12 core e da un quantitativo di memoria LPDDR5 pari a 64 GB, caratteristiche che le consentono di raggiungere, secondo le specifiche dichiarate dal costruttore, una potenza di calcolo teorica massima di 275 TOPS \cite{jetsonagxorin}.
+
+Dal punto di vista energetico, il consumo massimo dichiarato si colloca intorno ai 60 W, un valore che risulta decisamente superiore rispetto a quello di microcontrollori e sistemi a basso consumo, ma che rimane comunque più contenuto rispetto a quello di un personal computer tradizionale equipaggiato con una GPU discreta di fascia media o alta. Il modulo integra inoltre acceleratori hardware dedicati, tra i quali si annoverano due motori NVDLA (Nvidia Deep Learning Accelerator) e un acceleratore per la visione, il cui scopo è quello di ridurre il carico computazionale gravante sulla CPU, specializzando l'esecuzione di compiti di percezione e inferenza basati su reti neurali profonde.
+
+Un ulteriore elemento distintivo è rappresentato dalla piena compatibilità con l'ecosistema software Nvidia, in particolare con CUDA e TensorRT, che costituiscono di fatto lo standard de facto nello sviluppo di applicazioni AI accelerate da GPU. Grazie a tale caratteristica, la Jetson AGX Orin risulta immediatamente utilizzabile per l'inferenza di modelli linguistici di grandi dimensioni tramite Ollama e per l'esecuzione di modelli di riconoscimento e sintesi vocale attraverso ONNX Runtime, senza la necessità di procedure di adattamento specifiche. Questa interoperabilità software amplia notevolmente le possibilità di sperimentazione e rende la piattaforma idonea a scenari di ricerca e prototipazione rapida.
+
+Sebbene nella letteratura e nella comunicazione commerciale venga frequentemente classificata come piattaforma edge AI, è opportuno osservare che tale definizione potrebbe risultare in parte fuorviante. Infatti, i requisiti energetici, dell'ordine di alcune decine di watt, non consentono un utilizzo in scenari estremamente vincolati dal punto di vista energetico, come nel caso di dispositivi indossabili o sensori autonomi a batteria. Nonostante questa limitazione, la Jetson AGX Orin è stata adottata in questo lavoro come piattaforma di sviluppo e riferimento per l'analisi delle prestazioni, poiché riesce a coniugare un livello di consumo accettabile con risorse computazionali sufficientemente ampie da consentire l'esecuzione in tempo reale di carichi AI complessi, quali modelli vocali e generativi di dimensioni considerevoli.
+
+Come mostrato in Figura~\ref{fig:jetson_orin}, il kit di sviluppo include non soltanto il modulo computazionale vero e proprio, ma anche un insieme di interfacce di I/O, connettori di espansione e un sistema di dissipazione attiva, elementi che lo rendono immediatamente utilizzabile per attività sperimentali e di prototipazione senza la necessità di componenti aggiuntivi.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.45\textwidth]{jetson.png}
+\caption{Vista della Nvidia Jetson AGX Orin Developer Kit, comprensivo del modulo principale, del sistema di raffreddamento e delle interfacce di I/O che ne abilitano l'impiego diretto in scenari di prototipazione.}
+\label{fig:jetson_orin}
+\end{figure}
+
+\section{Materiale}
+
+Il secondo dispositivo utilizzato per il confronto è stato il \emph{Raspberry Pi 5} \cite{raspberrypi5}, basato su una CPU quad-core ARM Cortex-A76 a 2.4,GHz, abbinata a 8,GB di memoria LPDDR4X-4267. Sebbene il consumo energetico tipico sia molto più basso, il produttore raccomanda l'uso di un alimentatore compreso tra 15 e 25,W, rendendolo significativamente meno energivoro rispetto ai sistemi desktop convenzionali, pur fornendo risorse di calcolo relativamente ampie. La scheda integra due uscite HDMI 2.1 con supporto 4Kp60, linee PCIe 2.0 per la connessione di dispositivi esterni e interfacce di I/O ad alta velocità, tra cui USB 3.0, Ethernet Gigabit e connettori multipli per videocamera e display. Questa combinazione di prestazioni relativamente elevate, budget energetico moderato ed espandibilità lo colloca come un ponte pratico tra le schede embedded a bassissimo consumo e i PC consumer, rendendolo adatto al prototipaggio e al dispiegamento di applicazioni orientate all'edge.
+
+Il terzo dispositivo utilizzato per il confronto è stata la scheda di valutazione \emph{STM32MP257F-EV1} di STMicroelectronics \cite{stm32mp257f_ev1}, basata sul microcontrollore STM32MP257FAI3, che integra un dual-core Cortex-A35 e un coprocessore Cortex-M33, abbinati a una configurazione di memoria comprendente due DDR4 da 16 Gbit, una flash NOR da 512 Mbit e una eMMC da 32 Gbit. Il dispositivo integra inoltre una Neural Processing Unit (NPU) che, secondo il produttore, può raggiungere fino a 1.35,TOPS, estendendo così l'idoneità della piattaforma a carichi edge AI \cite{stm32mp25_datasheet}. Le misurazioni di consumo energetico effettuate dal produttore in scenari realistici \cite{an5730} indicano livelli sostanzialmente inferiori rispetto ai tipici 15,W raccomandati, suggerendo che l'assorbimento effettivo in scenari operativi sia moderato e ben all'interno dei vincoli dei sistemi embedded. Per quanto riguarda l'espandibilità, la scheda offre un ampio supporto di I/O, comprendente tripla Ethernet Gigabit con TSN, doppio CAN FD, USB Type-C DRP, USB Host, mini-PCIe, micro-SD, connettori per videocamera e display, e GPIO/header mikroBUS, supportati da un debugger STLINK-V3EC integrato. Il supporto software include \emph{OpenSTLinux}, una distribuzione Linux sviluppata dal produttore del microcontrollore, con strumenti di sviluppo disponibili quali Yocto, Buildroot e STM32CubeIDE. A differenza delle altre due piattaforme considerate in questo lavoro, che si affidano a un raffreddamento attivo con ventola, la STM32MP257F-EV1 è completamente raffreddata passivamente. Questa scelta progettuale non solo riduce la complessità meccanica e i potenziali punti di guasto, ma abbassa anche il rumore acustico, migliora l'affidabilità in scenari di funzionamento continuativo e permette l'integrazione in ambienti in cui un raffreddamento a ventola sarebbe impraticabile.
+
+Su tutti e tre i dispositivi utilizzati, l'accelerazione hardware è stata impiegata solo dove supportata dalla piattaforma e laddove consentiva di ridurre la latenza. Sulla Jetson AGX Orin è stato utilizzato CUDA tramite Ollama, sfruttando il supporto GPU nativo della piattaforma per l'inferenza LM. L'ONNX Runtime, utilizzato per il dispiegamento dei modelli di STT e TTS, supporta anch'esso l'accelerazione CUDA. Tuttavia, per file audio brevi (circa 10–20 secondi) tipici dello scenario considerato, il tempo richiesto per l'avvio dei kernel e il trasferimento dei dati superava i benefici dell'offload su GPU, e l'esecuzione su CPU garantiva latenze complessive inferiori. Sul Raspberry Pi 5, la GPU integrata VideoCore VII offre capacità limitate di calcolo general-purpose (GPGPU) e manca di un percorso di dispiegamento maturo per i modelli adottati negli strumenti disponibili; di conseguenza, i compiti STT, TTS e LM sono stati eseguiti sulla CPU. Sulla STM32MP257F-EV1, Ollama non supporta nativamente l'NPU VeriSilicon GC8000UL integrata, e l'inferenza LM è stata eseguita esclusivamente su CPU. Sebbene l'ONNX Runtime sia incluso nello stack software del produttore, lo sfruttamento dell'NPU richiede il rispetto di vincoli specifici, che i modelli impiegati in questo lavoro non soddisfano. Pertanto, sulla STM32MP2 tutte le attività di inferenza sono state eseguite su CPU \cite{st_wiki_deploy_nn_stm32mpu}. Su tutte e tre le piattaforme, i compiti sono stati eseguiti utilizzando tutti i core disponibili. Le principali risorse di calcolo delle tre piattaforme, insieme all'accelerazione hardware effettivamente utilizzata per l'inferenza LM, STT e TTS, sono sintetizzate in \tab\ref{tab:devices_acceleration}.
+
+\setlength{\tabcolsep}{8pt} % spaziatura orizzontale
+\setcellgapes{1.5pt} % padding interno celle
+\makegapedcells % attiva i gap per le tabelle seguenti
+
+\begin{table*}[tbp]
+\centering
+\caption{Risorse di calcolo e backend di accelerazione utilizzati nelle tre piattaforme.}
+\label{tab:devices_acceleration}
+\begin{tabular}{l c c c}
+\toprule
+\textbf{Componente} &
+\makecell{\textbf{Nvidia Jetson} \textbf{Orin AGX}} &
+\makecell{\textbf{Raspberry} \textbf{Pi 5}} &
+\makecell{\textbf{STM32} \textbf{MP257F-EV1}} \\
+\midrule
+CPU & 12 $\times$ Cortex-A78AE & 4 $\times$ Cortex-A76 & 2 $\times$ Cortex-A35 + Cortex-M33 \\
+GPU/NPU & GPU architettura Ampere & Broadcom VideoCore VII & VeriSilicon GC8000UL \\
+RAM & 64,GB LPDDR5 & 8,GB LPDDR4X & 4,GB DDR4 \\
+Inferenza LM & GPU (CUDA) & Solo CPU (no GPGPU) & Solo CPU (NPU non supportata) \\
+Inferenza STT/TTS & Solo CPU (GPU meno efficiente) & Solo CPU (no GPGPU) & Solo CPU (NPU non supportata) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Per ottenere un'implementazione completa della pipeline con interazione vocale in linguaggio naturale, l'input e l'output audio sono stati gestiti tramite periferiche USB a basso costo: un microfono Mini USB di Seeed Technology \cite{sparkfun_com14125} e un altoparlante Bluetooth Maikii Eye \cite{maikii_eye_speaker}. Come mostrato in \fig\ref{fig:jetson_orin}, l'intero setup audio è stato dispiegato sulla Nvidia Jetson AGX Orin, la piattaforma hardware più potente tra quelle considerate in questo lavoro, al fine di minimizzare la latenza e ottenere un'esperienza di interazione la più vicina possibile a una conversazione naturale. Sugli altri dispositivi, le capacità di elaborazione audio della pipeline sono state valutate utilizzando file audio preregistrati come input e producendo file audio come output.
 
