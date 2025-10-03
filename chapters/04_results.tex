@@ -1,7 +1,9 @@
 \chapter{Risultati sperimentali}
 \label{chap:impl}
 
-\section{Dispositivi e accelerazione hardware}
+In questo capitolo si presentano i risultati sperimentali ottenuti su tre piattaforme eterogenee di fascia consumer con vincoli differenti in termini di potenza di calcolo, consumo energetico e dotazione di memoria. L'analisi è stata impostata per misurare, in condizioni controllate e riproducibili, l'impatto dei singoli componenti della pipeline sulle risorse di sistema e sulla reattività end-to-end, con l'obiettivo di quantificare la reale possibilità di dispiegamento su dispositivi a capacità computazionale crescente. Le prove sono state condotte mediante script minimali che isolano i singoli task e, per la caratterizzazione energetica, combinando strumenti software nativi (quando disponibili) con misure strumentali su domini di alimentazione dedicati. Nel seguito, dopo la descrizione dei dispositivi e delle periferiche audio impiegate, vengono presentate le metriche adottate, la procedura sperimentale e le tabelle di sintesi dei risultati, così da evidenziare, per ciascuna architettura, i compromessi tra latenza, occupazione di memoria ed efficienza energetica che più influenzano l'impiego della pipeline in scenari operativi all'edge.
+
+\section{Dispositivi}
 
 Negli ultimi anni la crescente diffusione di sistemi di AI in ambito embedded ha reso necessario comprendere in che misura tali tecnologie possano essere realmente dispiegate su piattaforme eterogenee, caratterizzate da differenti vincoli in termini di potenza di calcolo, consumo energetico e disponibilità di memoria. In questo contesto, l'attenzione si è progressivamente spostata non soltanto sulle prestazioni algoritmiche in senso stretto, ma anche sulla capacità delle soluzioni proposte di adattarsi a scenari d'uso concreti, che spaziano dai dispositivi portatili di fascia alta fino ai microcontrollori destinati a sistemi a bassissimo consumo. Tale prospettiva si inserisce in una più ampia linea di ricerca che mira a valutare la portabilità dei modelli di AI e la loro effettiva utilizzabilità al di fuori di ambienti di calcolo general-purpose o ad alte prestazioni.
 
@@ -17,7 +19,7 @@ Dal punto di vista energetico, il consumo massimo dichiarato si colloca intorno 
 
 Un ulteriore elemento distintivo è rappresentato dalla piena compatibilità con l'ecosistema software Nvidia, in particolare con CUDA e TensorRT, che costituiscono di fatto lo standard de facto nello sviluppo di applicazioni AI accelerate da GPU. Grazie a tale caratteristica, la Jetson AGX Orin risulta immediatamente utilizzabile per l'inferenza di modelli linguistici di grandi dimensioni tramite Ollama e per l'esecuzione di modelli di riconoscimento e sintesi vocale attraverso ONNX Runtime, senza la necessità di procedure di adattamento specifiche. Questa interoperabilità software amplia notevolmente le possibilità di sperimentazione e rende la piattaforma idonea a scenari di ricerca e prototipazione rapida.
 
-Sebbene nella letteratura e nella comunicazione commerciale venga frequentemente classificata come piattaforma edge AI, è opportuno osservare che tale definizione potrebbe risultare in parte fuorviante. Infatti, i requisiti energetici, dell'ordine di alcune decine di watt, non consentono un utilizzo in scenari estremamente vincolati dal punto di vista energetico, come nel caso di dispositivi indossabili o sensori autonomi a batteria. Nonostante questa limitazione, la Jetson AGX Orin è stata adottata in questo lavoro come piattaforma di sviluppo e riferimento per l'analisi delle prestazioni, poiché riesce a coniugare un livello di consumo accettabile con risorse computazionali sufficientemente ampie da consentire l'esecuzione in tempo reale di carichi AI complessi, quali modelli vocali e generativi di dimensioni considerevoli.
+Sebbene nella letteratura e nella comunicazione commerciale venga frequentemente classificata come piattaforma edge, è opportuno osservare che tale definizione potrebbe risultare in parte fuorviante. Infatti, i requisiti energetici, dell'ordine di alcune decine di watt, non consentono un utilizzo in scenari estremamente vincolati dal punto di vista energetico, come nel caso di dispositivi indossabili o sensori autonomi a batteria. Nonostante questa limitazione, la Jetson AGX Orin è stata adottata in questo lavoro come piattaforma di sviluppo e riferimento per l'analisi delle prestazioni, poiché riesce a coniugare un livello di consumo accettabile con risorse computazionali sufficientemente ampie da consentire l'esecuzione in tempo reale di carichi AI complessi, quali modelli vocali e generativi di dimensioni considerevoli.
 
 Come mostrato in Figura~\ref{fig:jetson_orin}, il kit di sviluppo include non soltanto il modulo computazionale vero e proprio, ma anche un insieme di interfacce di I/O, connettori di espansione e un sistema di dissipazione attiva, elementi che lo rendono immediatamente utilizzabile per attività sperimentali e di prototipazione senza la necessità di componenti aggiuntivi.
 
@@ -28,37 +30,355 @@ Come mostrato in Figura~\ref{fig:jetson_orin}, il kit di sviluppo include non so
 \label{fig:jetson_orin}
 \end{figure}
 
-\section{Materiale}
+\subsection{Raspberry Pi 5}
 
-Il secondo dispositivo utilizzato per il confronto è stato il \emph{Raspberry Pi 5} \cite{raspberrypi5}, basato su una CPU quad-core ARM Cortex-A76 a 2.4,GHz, abbinata a 8,GB di memoria LPDDR4X-4267. Sebbene il consumo energetico tipico sia molto più basso, il produttore raccomanda l'uso di un alimentatore compreso tra 15 e 25,W, rendendolo significativamente meno energivoro rispetto ai sistemi desktop convenzionali, pur fornendo risorse di calcolo relativamente ampie. La scheda integra due uscite HDMI 2.1 con supporto 4Kp60, linee PCIe 2.0 per la connessione di dispositivi esterni e interfacce di I/O ad alta velocità, tra cui USB 3.0, Ethernet Gigabit e connettori multipli per videocamera e display. Questa combinazione di prestazioni relativamente elevate, budget energetico moderato ed espandibilità lo colloca come un ponte pratico tra le schede embedded a bassissimo consumo e i PC consumer, rendendolo adatto al prototipaggio e al dispiegamento di applicazioni orientate all'edge.
+Il secondo dispositivo utilizzato per il confronto è stato il \emph{Raspberry Pi 5} \cite{raspberrypi5}, una delle schede a singola board più diffuse al mondo, originariamente concepita come piattaforma educativa a basso costo e divenuta negli anni un punto di riferimento per la prototipazione rapida in ambito embedded. La versione considerata in questo lavoro è equipaggiata con un processore ARM Cortex-A76 quad-core a 2.4\,GHz, affiancato da 8\,GB di memoria LPDDR4X-4267, una configurazione che colloca la scheda su un livello prestazionale decisamente superiore rispetto alle generazioni precedenti, consentendo di affrontare carichi computazionali di una certa complessità senza discostarsi dall'impostazione di semplicità ed economicità che ha caratterizzato il progetto fin dalle prime versioni.
 
-Il terzo dispositivo utilizzato per il confronto è stata la scheda di valutazione \emph{STM32MP257F-EV1} di STMicroelectronics \cite{stm32mp257f_ev1}, basata sul microcontrollore STM32MP257FAI3, che integra un dual-core Cortex-A35 e un coprocessore Cortex-M33, abbinati a una configurazione di memoria comprendente due DDR4 da 16 Gbit, una flash NOR da 512 Mbit e una eMMC da 32 Gbit. Il dispositivo integra inoltre una Neural Processing Unit (NPU) che, secondo il produttore, può raggiungere fino a 1.35,TOPS, estendendo così l'idoneità della piattaforma a carichi edge AI \cite{stm32mp25_datasheet}. Le misurazioni di consumo energetico effettuate dal produttore in scenari realistici \cite{an5730} indicano livelli sostanzialmente inferiori rispetto ai tipici 15,W raccomandati, suggerendo che l'assorbimento effettivo in scenari operativi sia moderato e ben all'interno dei vincoli dei sistemi embedded. Per quanto riguarda l'espandibilità, la scheda offre un ampio supporto di I/O, comprendente tripla Ethernet Gigabit con TSN, doppio CAN FD, USB Type-C DRP, USB Host, mini-PCIe, micro-SD, connettori per videocamera e display, e GPIO/header mikroBUS, supportati da un debugger STLINK-V3EC integrato. Il supporto software include \emph{OpenSTLinux}, una distribuzione Linux sviluppata dal produttore del microcontrollore, con strumenti di sviluppo disponibili quali Yocto, Buildroot e STM32CubeIDE. A differenza delle altre due piattaforme considerate in questo lavoro, che si affidano a un raffreddamento attivo con ventola, la STM32MP257F-EV1 è completamente raffreddata passivamente. Questa scelta progettuale non solo riduce la complessità meccanica e i potenziali punti di guasto, ma abbassa anche il rumore acustico, migliora l'affidabilità in scenari di funzionamento continuativo e permette l'integrazione in ambienti in cui un raffreddamento a ventola sarebbe impraticabile.
+Dal punto di vista energetico, il consumo tipico in scenari reali risulta sensibilmente inferiore rispetto a quello di sistemi desktop o workstation, ma il produttore raccomanda l'impiego di un alimentatore compreso tra i 15 e i 25\,W, al fine di garantire stabilità e continuità di funzionamento anche sotto carico. Questo valore, pur non trascurabile, rende la scheda significativamente meno energivora rispetto a un PC tradizionale, permettendo di collocarla in una fascia intermedia: non paragonabile ai microcontrollori a bassissimo consumo, ma allo stesso tempo molto m3no energivora rispetto a sistemi general-purpose dotati di GPU discreta.
 
-Su tutti e tre i dispositivi utilizzati, l'accelerazione hardware è stata impiegata solo dove supportata dalla piattaforma e laddove consentiva di ridurre la latenza. Sulla Jetson AGX Orin è stato utilizzato CUDA tramite Ollama, sfruttando il supporto GPU nativo della piattaforma per l'inferenza LM. L'ONNX Runtime, utilizzato per il dispiegamento dei modelli di STT e TTS, supporta anch'esso l'accelerazione CUDA. Tuttavia, per file audio brevi (circa 10–20 secondi) tipici dello scenario considerato, il tempo richiesto per l'avvio dei kernel e il trasferimento dei dati superava i benefici dell'offload su GPU, e l'esecuzione su CPU garantiva latenze complessive inferiori. Sul Raspberry Pi 5, la GPU integrata VideoCore VII offre capacità limitate di calcolo general-purpose (GPGPU) e manca di un percorso di dispiegamento maturo per i modelli adottati negli strumenti disponibili; di conseguenza, i compiti STT, TTS e LM sono stati eseguiti sulla CPU. Sulla STM32MP257F-EV1, Ollama non supporta nativamente l'NPU VeriSilicon GC8000UL integrata, e l'inferenza LM è stata eseguita esclusivamente su CPU. Sebbene l'ONNX Runtime sia incluso nello stack software del produttore, lo sfruttamento dell'NPU richiede il rispetto di vincoli specifici, che i modelli impiegati in questo lavoro non soddisfano. Pertanto, sulla STM32MP2 tutte le attività di inferenza sono state eseguite su CPU \cite{st_wiki_deploy_nn_stm32mpu}. Su tutte e tre le piattaforme, i compiti sono stati eseguiti utilizzando tutti i core disponibili. Le principali risorse di calcolo delle tre piattaforme, insieme all'accelerazione hardware effettivamente utilizzata per l'inferenza LM, STT e TTS, sono sintetizzate in \tab\ref{tab:devices_acceleration}.
+La dotazione di interfacce e opzioni di espandibilità costituisce un ulteriore punto di forza del Raspberry Pi 5. La scheda integra due uscite HDMI 2.1 capaci di supportare flussi video fino a 4Kp60, linee PCIe 2.0 per la connessione di dispositivi esterni e interfacce di I/O ad alta velocità che comprendono porte USB 3.0, una connessione Ethernet Gigabit e connettori multipli per videocamera e display. Questa versatilità permette di considerare il Raspberry Pi 5 come una piattaforma polivalente, adatta tanto a scenari di prototipazione in ambito didattico quanto a progetti più avanzati di edge computing.
 
-\setlength{\tabcolsep}{8pt} % spaziatura orizzontale
-\setcellgapes{1.5pt} % padding interno celle
-\makegapedcells % attiva i gap per le tabelle seguenti
+Come mostrato in \fig\ref{fig:raspberrypi5}, l'architettura compatta della scheda, che integra in pochi centimetri quadrati la CPU, la memoria e le principali interfacce di I/O, rappresenta un compromesso ben bilanciato tra prestazioni, consumi energetici e possibilità di integrazione in sistemi complessi. La combinazione di risorse computazionali relativamente ampie, budget energetico moderato ed elevata espandibilità posiziona il Raspberry Pi 5 come una soluzione intermedia tra le board embedded a bassissimo consumo e i PC consumer di fascia entry, rendendolo adatto non solo alla prototipazione, ma anche al dispiegamento operativo di applicazioni edge con vincoli di costo e consumo.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.55\textwidth]{raspberrypi5.png}
+\caption{Vista del \emph{Raspberry Pi 5}, con CPU ARM Cortex-A76 quad-core e memoria LPDDR4X integrata, dotato di interfacce video, di rete e di espansione che ne abilitano l'impiego in scenari di edge computing.}
+\label{fig:raspberrypi5}
+\end{figure}
+
+\subsection{STM32MP257F-EV1}
+
+Il terzo dispositivo utilizzato per il confronto è stata la scheda di valutazione \emph{STM32MP257F-EV1}, prodotta da STMicroelectronics \cite{stm32mp257f_ev1}, che costituisce un esempio rappresentativo della più recente generazione di piattaforme embedded sviluppate intorno a microcontrollori a basso consumo energetico, ma arricchite con funzionalità specifiche per l'intelligenza artificiale. La scheda è basata sul microcontrollore STM32MP257FAI3, che integra un processore dual-core ARM Cortex-A35 e un coprocessore ARM Cortex-M33, affiancati da una configurazione di memoria che comprende due moduli DDR4 da 16 Gbit, una memoria flash NOR da 512 Mbit e una memoria eMMC da 32 Gbit. Questa architettura eterogenea è stata progettata per bilanciare compiti ad alta intensità di calcolo, eseguiti dai core Cortex-A35, con attività di controllo e gestione a basso livello, affidate al Cortex-M33.
+
+Un aspetto di rilievo che distingue la STM32MP257F-EV1 dalle schede tradizionali è l'integrazione di una Neural Processing Unit (NPU), in grado, secondo le specifiche del produttore, di raggiungere fino a 1.35\,TOPS \cite{stm32mp25_datasheet}. Tale componente amplia le capacità della piattaforma, rendendola adatta a scenari di edge AI nei quali sia necessario processare in locale reti neurali leggere, riducendo al minimo la dipendenza da unità di calcolo esterne o da connessioni verso il cloud. Le misurazioni di consumo energetico condotte dal produttore in scenari d'uso realistici \cite{an5730} hanno evidenziato valori sostanzialmente inferiori ai 15\,W raccomandati come alimentazione tipica, indicando che l'assorbimento effettivo in condizioni operative rimane moderato e compatibile con i vincoli stringenti che caratterizzano i sistemi embedded.
+
+Dal punto di vista dell'espandibilità, la scheda si presenta come un ambiente completo per lo sviluppo, offrendo un'ampia dotazione di interfacce di I/O. Tra queste si annoverano tre porte Ethernet Gigabit con supporto TSN (Time-Sensitive Networking), due linee CAN FD per la comunicazione industriale, una porta USB Type-C con modalità Dual Role Power (DRP), porte USB Host, slot mini-PCIe e micro-SD, nonché connettori dedicati per videocamere e display. Sono inoltre disponibili GPIO generici e header mikroBUS, che consentono l'integrazione di moduli esterni. A supporto delle attività di sviluppo, la board integra un debugger STLINK-V3EC, che semplifica notevolmente le operazioni di programmazione e debug in fase di prototipazione.
+
+Il supporto software è fornito dalla distribuzione \emph{OpenSTLinux}, sviluppata direttamente dal produttore del microcontrollore e basata su Linux, affiancata da un ecosistema di strumenti consolidati per lo sviluppo embedded, tra cui Yocto, Buildroot e STM32CubeIDE. Questa disponibilità consente di sfruttare un ambiente di sviluppo già maturo, riducendo le barriere di ingresso e garantendo compatibilità con metodologie standardizzate di integrazione e deploy.
+
+Un elemento che differenzia la STM32MP257F-EV1 rispetto alle altre due piattaforme analizzate in questo lavoro (Jetson AGX Orin e Raspberry Pi 5) è la scelta progettuale relativa al sistema di raffreddamento. Mentre le prime due piattaforme adottano un raffreddamento attivo basato su ventola, la STM32MP257F-EV1 è concepita per funzionare senza alcun sistema di dissipazione dedicato: né una ventola, né un dissipatore passivo sono presenti sulla scheda, lasciando il chip privo di elementi di raffreddamento aggiuntivi. Come mostrato in \fig\ref{fig:stm32mp257f}, questa soluzione estremamente minimale comporta diversi vantaggi, quali la riduzione della complessità meccanica e dei potenziali punti di guasto, l'assenza totale di rumore acustico, una maggiore affidabilità in scenari di funzionamento continuativo e la possibilità di impiego in contesti in cui qualsiasi sistema di raffreddamento aggiuntivo, anche passivo, risulterebbe ingombrante o non desiderabile.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{mp2.png}
+\caption{Scheda di valutazione STM32MP257F-EV1 di STMicroelectronics, basata su MCU STM32MP257FAI3 con e NPU integrata.}
+\label{fig:stm32mp257f}
+\end{figure}
+
+\prgsep
+
+Al fine di fornire una visione d'insieme delle tre piattaforme prese in considerazione, nella \tab\ref{tab:devices_specs} sono sintetizzate le principali caratteristiche hardware. La tabella riporta per ciascun dispositivo la configurazione della CPU, la presenza di acceleratori hardware come GPU o NPU, la quantità di memoria disponibile, il consumo energetico tipico e il sistema di raffreddamento previsto. Questa comparazione permette di evidenziare in maniera diretta le differenze tra le architetture di fascia alta, come la Jetson AGX Orin, le soluzioni intermedie rappresentate dal Raspberry Pi 5, e le piattaforme a bassissimo consumo come la STM32MP257F-EV1, sottolineando i compromessi progettuali che caratterizzano ciascun dispositivo.
+
+\setcellgapes{3pt}
+\makegapedcells
 
 \begin{table*}[tbp]
 \centering
-\caption{Risorse di calcolo e backend di accelerazione utilizzati nelle tre piattaforme.}
-\label{tab:devices_acceleration}
+\caption{Caratteristiche hardware principali delle piattaforme considerate.}
+\label{tab:devices_specs}
 \begin{tabular}{l c c c}
 \toprule
-\textbf{Componente} &
-\makecell{\textbf{Nvidia Jetson} \textbf{Orin AGX}} &
-\makecell{\textbf{Raspberry} \textbf{Pi 5}} &
-\makecell{\textbf{STM32} \textbf{MP257F-EV1}} \\
+\textbf{Caratteristica} &
+\makecell{\textbf{Nvidia Jetson}\\\textbf{AGX Orin}} &
+\makecell{\textbf{Raspberry}\\\textbf{Pi 5}} &
+\makecell{\textbf{STM32}\\\textbf{MP257F-EV1}} \\
 \midrule
-CPU & 12 $\times$ Cortex-A78AE & 4 $\times$ Cortex-A76 & 2 $\times$ Cortex-A35 + Cortex-M33 \\
-GPU/NPU & GPU architettura Ampere & Broadcom VideoCore VII & VeriSilicon GC8000UL \\
-RAM & 64,GB LPDDR5 & 8,GB LPDDR4X & 4,GB DDR4 \\
-Inferenza LM & GPU (CUDA) & Solo CPU (no GPGPU) & Solo CPU (NPU non supportata) \\
-Inferenza STT/TTS & Solo CPU (GPU meno efficiente) & Solo CPU (no GPGPU) & Solo CPU (NPU non supportata) \\
+CPU &
+12$\times$Cortex-A78AE &
+4$\times$Cortex-A76 &
+\makecell{2$\times$Cortex-A35\\+Cortex-M33} \\
+
+GPU/NPU &
+\makecell{GPU Nvidia\\Ampere} &
+\makecell{GPU Broadcom\\VideoCore VII} &
+\makecell{NPU VeriSilicon\\GC8000UL} \\
+
+RAM &
+64\,GB LPDDR5 &
+8\,GB LPDDR4X &
+4\,GB DDR4 \\
+
+Memoria non volatile &
+\makecell{SSD/espansione\\NVMe} &
+\makecell{micro-SD} &
+\makecell{64\,MB NOR\\+4\,GB eMMC} \\
+
+Consumo tipico &
+fino a 60\,W &
+15--25\,W &
+$<$15\,W \\
+
+Raffreddamento &
+\makecell{Attivo} &
+\makecell{Attivo} &
+\makecell{Passivo\\(no dissipatore)} \\
+
 \bottomrule
 \end{tabular}
 \end{table*}
 
-Per ottenere un'implementazione completa della pipeline con interazione vocale in linguaggio naturale, l'input e l'output audio sono stati gestiti tramite periferiche USB a basso costo: un microfono Mini USB di Seeed Technology \cite{sparkfun_com14125} e un altoparlante Bluetooth Maikii Eye \cite{maikii_eye_speaker}. Come mostrato in \fig\ref{fig:jetson_orin}, l'intero setup audio è stato dispiegato sulla Nvidia Jetson AGX Orin, la piattaforma hardware più potente tra quelle considerate in questo lavoro, al fine di minimizzare la latenza e ottenere un'esperienza di interazione la più vicina possibile a una conversazione naturale. Sugli altri dispositivi, le capacità di elaborazione audio della pipeline sono state valutate utilizzando file audio preregistrati come input e producendo file audio come output.
+\subsection{Accelerazione hardware}
 
+Su tutte e tre le piattaforme analizzate, l'impiego dell'accelerazione hardware è stato vincolato alla disponibilità nativa del supporto e all'effettiva utilità in termini di riduzione della latenza complessiva. In altre parole, l'accelerazione è stata adottata quando disponibile e solo nei casi in cui l'overhead di inizializzazione e trasferimento dei dati verso unità di calcolo dedicate non annullasse i benefici derivanti dall'esecuzione parallela.
+
+Nel caso della Jetson AGX Orin, è stato possibile sfruttare pienamente l'ecosistema CUDA tramite Ollama, utilizzando la GPU integrata per l'inferenza dell'LM. ONNX Runtime, adottato per il dispiegamento dei modelli di TTS ed STT, supporta anch'esso l'accelerazione CUDA; tuttavia, per file audio di breve durata (10–20 s), tipici dello scenario considerato, il tempo di lancio dei kernel e di trasferimento dei dati risultava superiore ai benefici del calcolo parallelo, rendendo più conveniente un'esecuzione interamente su CPU, che garantiva latenze inferiori nel ciclo end-to-end.
+
+Sul Raspberry Pi 5, la GPU integrata Broadcom VideoCore VII presenta capacità limitate di calcolo general-purpose (GPGPU) e, soprattutto, non dispone di un percorso di integrazione maturo per i modelli adottati all'interno degli strumenti utilizzati. Per questa ragione, tutte le operazioni di inferenza linguistica e vocale sono state eseguite interamente sulla CPU, sfruttando i quattro core Cortex-A76 disponibili.
+
+Infine, sulla scheda STM32MP257F-EV1, l'acceleratore NPU VeriSilicon GC8000UL, pur essendo dichiarato capace di 1.35 TOPS, non è stato utilizzato. Ciò è dovuto al fatto che Ollama non supporta nativamente questa architettura e che ONNX Runtime, sebbene incluso nello stack software supportato dal produttore, può sfruttare l'NPU solo a fronte del rispetto di vincoli specifici che i modelli considerati in questo lavoro non soddisfano. Pertanto, sia l'inferenza LM che i task STT e TTS sono stati eseguiti esclusivamente sulla CPU, utilizzando i due core Cortex-A35 disponibili.
+
+In sintesi, l'accelerazione hardware è stata sfruttata in maniera significativa soltanto sulla Jetson AGX Orin per l'inferenza LM, mentre sugli altri dispositivi l'esecuzione è stata demandata unicamente alla CPU, a causa di vincoli sia hardware sia software.
+
+\subsection{Periferiche audio}
+
+Per ottenere un'implementazione completa della pipeline di interazione vocale in linguaggio naturale, si è resa necessaria l'integrazione di periferiche esterne dedicate alla gestione dell'acquisizione e della riproduzione del segnale audio. In particolare, è stato impiegato un microfono Mini USB prodotto da Seeed Technology \cite{sparkfun_com14125} per l'input e un altoparlante Bluetooth Maikii Eye \cite{maikii_eye_speaker} per l'output. Entrambi i dispositivi appartengono alla fascia economica del mercato consumer, ma offrono caratteristiche adeguate a testare la pipeline in condizioni realistiche e a dimostrare la possibilità di costruire un sistema conversazionale interamente locale senza la necessità di hardware audio specializzato.
+
+L'implementazione del setup audio è stata realizzata sia sulla piattaforma Nvidia Jetson AGX Orin sia sul Raspberry Pi 5, ovvero le due soluzioni più orientate a scenari di edge AI con interazione diretta. In questi casi è stato quindi possibile acquisire il segnale vocale dell'utente, elaborarlo localmente e restituire la risposta sintetizzata tramite l'altoparlante, valutando così non soltanto le prestazioni di inferenza ma anche l'esperienza d'uso in condizioni operative il più possibile vicine a un contesto reale. Sulla scheda STM32MP257F-EV1, invece, si è preferito limitare l'analisi all'elaborazione di file preregistrati in input e alla produzione di file audio in output, al fine di concentrarsi esclusivamente sulle capacità computazionali e sulla gestione dei carichi di inferenza.
+
+In \fig\ref{fig:audio_setup} sono illustrati i due setup audio realizzati rispettivamente sulla Jetson AGX Orin e sul Raspberry Pi 5, che condividono la stessa configurazione di periferiche esterne ma si differenziano per la piattaforma hardware sottostante.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth, trim={0 0 166 0}, clip]{jetson_speaker_mic.jpg}
+\caption{}
+\label{fig:orin_audio}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{rpi_speaker_mic.jpg}
+\caption{}
+\label{fig:rpi_audio}
+\end{subfigure}
+\caption{Implementazione della pipeline audio con microfono USB e altoparlante Bluetooth: (a) Nvidia Jetson AGX Orin, (b) Raspberry Pi 5.}
+\label{fig:audio_setup}
+\end{figure}
+
+\section{Metriche di valutazione}
+
+La scelta e la definizione delle metriche rappresentano un aspetto fondamentale in qualunque processo di valutazione delle prestazioni, ma assumono un ruolo ancora più critico quando si opera in scenari caratterizzati da vincoli stringenti come quelli propri delle piattaforme embedded. In tali contesti, infatti, non è sufficiente limitarsi a misurare la capacità di calcolo o la rapidità di esecuzione di un algoritmo, poiché entrano in gioco ulteriori fattori determinanti quali il consumo energetico, l'efficienza nell'uso della memoria e la possibilità di garantire un funzionamento stabile e continuativo nel tempo. L'adozione di metriche appropriate consente quindi non solo di quantificare le prestazioni dei modelli considerati, ma anche di valutare la loro reale idoneità all'impiego in sistemi destinati a operare all'edge, dove le risorse sono limitate e il bilanciamento tra velocità, accuratezza ed efficienza energetica diventa imprescindibile. Per questa ragione, la definizione delle metriche è centrale nell'analisi qui condotta.
+
+\subsection{Metriche di prestazione}
+
+Per ciascun componente della pipeline e per ciascun dispositivo considerato, sono state prese in esame tre grandezze fondamentali: l'utilizzo massimo di memoria RAM, un indicatore di prestazioni e il consumo medio di potenza. L'analisi congiunta di queste tre dimensioni consente di ottenere una visione completa del comportamento del sistema, poiché da un lato la memoria definisce il limite massimo entro cui l'esecuzione può avvenire senza interruzioni o problemi di allocazione, dall'altro le prestazioni quantificano la rapidità ed efficienza con cui i modelli vengono eseguiti, mentre il consumo energetico determina la sostenibilità dell'approccio su piattaforme embedded caratterizzate da budget di potenza ridotti.
+
+Nel caso specifico dei modelli di sintesi e riconoscimento vocale, ovvero Piper per il TTS e Moonshine per lo STT, l'indicatore prestazionale adottato è stato il \emph{Real Time Factor} (RTF) \cite{pratap20b_interspeech}. L'RTF è definito come il rapporto tra il tempo di elaborazione necessario per produrre l'output (sintesi o trascrizione) e la durata del file audio in ingresso. In termini pratici, se per un audio di 10 secondi il sistema impiega esattamente 10 secondi a generare il risultato, il valore di RTF sarà pari a 1, e ciò corrisponde a un'elaborazione in tempo reale. Se il tempo di elaborazione scende a 5 secondi, l'RTF assume valore 0.5, segnalando una capacità di elaborazione due volte più rapida del tempo reale. Al contrario, se lo stesso compito richiede 20 secondi, l'RTF sarà pari a 2, evidenziando un'elaborazione due volte più lenta. Questa metrica risulta particolarmente adatta a quantificare la fruibilità di sistemi vocali interattivi, nei quali un RTF vicino o inferiore a 1 costituisce condizione necessaria per garantire un'esperienza naturale e priva di ritardi percepibili dall'utente.
+
+Per quanto riguarda invece l'inferenza dell'LM, il parametro scelto è stato il \emph{throughput}, misurato in token al secondo. In questo contesto, il termine token indica l'unità base di elaborazione testuale utilizzata dai modelli di linguaggio, che può corrispondere a una parola intera, a una sottoparte della parola o a un simbolo, a seconda della segmentazione adottata. Il throughput rappresenta quindi il numero medio di token generati o elaborati dal modello in un secondo di tempo, costituendo un indicatore diretto della velocità con cui il sistema è in grado di sostenere compiti conversazionali o generativi. Ad esempio, un throughput pari a 20 token/s può risultare sufficiente per applicazioni di dialogo in tempo reale, mentre valori significativamente più bassi rischiano di introdurre ritardi percepibili nella generazione della risposta. Al contrario, valori elevati indicano la capacità della piattaforma di gestire carichi più intensivi o di garantire maggiore reattività anche in condizioni complesse.
+
+L'adozione congiunta di RTF per i compiti audio e di throughput per l'inferenza linguistica consente dunque di coprire in maniera completa le diverse tipologie di task della pipeline, fornendo una misura chiara e direttamente interpretabile della prontezza operativa del sistema nei diversi scenari d'uso.
+
+\subsection{Metriche di energia ed efficienza}
+
+Per quanto riguarda la caratterizzazione energetica, l'analisi ha previsto la misurazione del consumo medio di potenza di ciascun dispositivo sia in stato di inattività (idle), sia durante l'esecuzione dei diversi compiti previsti dalla pipeline. Questo approccio ha consentito di ottenere non soltanto una misura assoluta dei consumi, ma anche un'indicazione più precisa della quota di potenza effettivamente assorbita dall'elaborazione, distinguendola dal consumo di base necessario al semplice mantenimento del sistema in funzione. Per ogni task e per ogni piattaforma è stato quindi calcolato il consumo netto di potenza, definito come la differenza tra il consumo medio registrato sotto carico e il valore di riferimento rilevato in idle. Tale grandezza fornisce una misura più rappresentativa del reale costo energetico dei diversi processi di inferenza, consentendo confronti più significativi rispetto ai soli valori assoluti.
+
+Al fine di permettere un confronto equo tra architetture hardware eterogenee e di mettere in evidenza le potenzialità specifiche di ciascuna piattaforma, si è scelto di introdurre metriche di prestazione normalizzate rispetto al consumo energetico. In altri termini, non ci si è limitati a valutare la rapidità con cui i modelli sono stati eseguiti, ma si è considerato anche quanto efficientemente le risorse di calcolo siano state impiegate in relazione all'energia richiesta. Questa prospettiva è particolarmente rilevante in contesti embedded, dove il consumo di potenza non rappresenta soltanto un parametro accessorio, ma costituisce spesso il vincolo principale che condiziona la reale possibilità di adozione del sistema in scenari operativi, soprattutto in dispositivi alimentati a batteria o destinati a funzionare in modo continuativo.
+
+Più nel dettaglio, per i compiti di sintesi e riconoscimento vocale è stato adottato come indicatore il prodotto RTF$\times$consumo netto. Tale grandezza sintetizza in un unico valore sia la velocità relativa dell'elaborazione, sia il costo energetico per ottenerla: valori bassi indicano che l'elaborazione è rapida e ottenuta con un assorbimento ridotto, mentre valori elevati evidenziano una combinazione meno favorevole. Per quanto riguarda invece l'inferenza dell'LM, la metrica considerata è stata il rapporto throughput/consumo netto, espresso in token per secondo per watt. In questo caso, valori elevati indicano una piattaforma capace di produrre un numero elevato di token in relazione all'energia assorbita, quindi con una migliore efficienza complessiva.
+
+In linea generale, le condizioni operative più desiderabili corrispondono a un basso valore di RTF, a un throughput elevato e a un consumo netto di potenza contenuto. Ne consegue che valori ridotti di RTF$\times$consumo netto e valori elevati di throughput/consumo netto rappresentano un indicatore diretto di efficienza e costituiscono il riferimento principale per interpretare i risultati sperimentali. L'adozione di queste metriche normalizzate consente dunque di superare i limiti di un'analisi puramente prestazionale o puramente energetica, restituendo una valutazione più equilibrata che tiene conto simultaneamente della rapidità, della sostenibilità e dell'efficienza delle piattaforme in scenari di edge AI.
+
+\section{Procedura sperimentale}
+
+Le misure relative all'uso della memoria e alle prestazioni sono state raccolte al di fuori dell'esecuzione completa della pipeline, attraverso l'impiego di script minimali dedicati, progettati specificamente per isolare i singoli componenti in fase di valutazione. Questa scelta metodologica è stata dettata dalla necessità di ridurre al minimo le interferenze introdotte dall'integrazione tra moduli eterogenei, che avrebbero inevitabilmente generato rumore di misura e reso meno attendibile l'analisi delle prestazioni intrinseche di ciascun task.
+
+L'adozione di script minimali consente dunque di misurare con maggiore precisione il consumo di memoria, i tempi di elaborazione e i parametri di efficienza legati esclusivamente all'algoritmo sotto test, senza che questi vengano distorti dall'overhead del contesto operativo complessivo. Inoltre, l'uso di script separati permette di replicare le misure in condizioni controllate e riproducibili, riducendo l'impatto di fattori esterni come l'allocazione dinamica di memoria da parte del sistema operativo, la concorrenza con altri processi in background o la variabilità introdotta dal caricamento di librerie accessorie non strettamente necessarie.
+
+Un ulteriore vantaggio di questo approccio risiede nella possibilità di standardizzare le procedure di misura tra piattaforme diverse. Con l'impiego di script dedicati e leggeri, eseguiti su dispositivi eterogenei dal punto di vista hardware, invece, si ottiene una base comune che consente di confrontare direttamente le prestazioni dei diversi task in modo equo e trasparente, assicurando che le metriche rilevate siano imputabili al comportamento intrinseco del modello e non a fattori collaterali.
+
+In sintesi, l'uso di script minimali rappresenta una scelta metodologica volta a garantire chiarezza, affidabilità e comparabilità dei risultati, fornendo una fotografia quanto più fedele possibile delle prestazioni dei componenti della pipeline in condizioni controllate.
+
+Tutte le misure sono state effettuate in condizioni di carico realistico. In particolare, per il TTS sono stati considerati testi di input che producessero un parlato sintetizzato di circa 20 secondi di durata; per l'STT sono stati trascritti file audio di circa 20 secondi; per l'inferenza LM sono state predisposte richieste rappresentative di scenari d'uso tipici.
+
+\subsection{Misurazione dell'utilizzo della RAM}
+
+L'utilizzo massimo di memoria RAM è stato determinato monitorando il valore di \emph{Resident Set Size} (RSS) del processo incaricato di eseguire il compito in valutazione, utilizzando a tale scopo la libreria Python \texttt{psutil} \cite{psutil}. L'RSS rappresenta la quantità effettiva di memoria fisica occupata da un processo in un determinato istante, escludendo quindi la memoria virtuale non residente e fornendo un'indicazione diretta dell'impatto del task sulle risorse disponibili. Per garantire che la misura fosse quanto più possibile rappresentativa del singolo componente, l'osservazione è stata condotta isolando i processi responsabili dell'esecuzione delle diverse attività.
+
+Nel caso dei modelli di sintesi e riconoscimento vocale, rispettivamente Piper e Moonshine, la procedura è stata eseguita lanciando processi separati dedicati esclusivamente al compito specifico, senza ulteriori dipendenze o componenti accessorie. In questo modo è stato possibile associare in maniera diretta la dimensione dell'RSS al consumo di memoria richiesto unicamente dall'algoritmo considerato, evitando che la misura venisse alterata dal funzionamento di altri moduli della pipeline.
+
+Un approccio differente è stato invece adottato per l'inferenza di Granite 3.3 tramite Ollama. In questo caso, infatti, l'architettura prevede l'esecuzione di un processo server persistente, già attivo prima dell'avvio dell'inferenza, al quale vengono successivamente inoltrate le richieste. La misurazione dell'RSS è stata pertanto condotta monitorando direttamente il processo server durante l'esecuzione del task, così da includere nella stima il contributo complessivo di memoria richiesto dall'ambiente runtime e dall'inferenza stessa. Questa modalità di misura riflette in maniera più realistica lo scenario d'uso di Ollama, in cui il server rimane in esecuzione continua e riceve richieste multiple, accumulando progressivamente l'impronta di memoria dei modelli caricati.
+
+I valori ottenuti con queste procedure sono riportati in \tab\ref{tab:ram_usage}, dove vengono messi a confronto i consumi di memoria dei diversi componenti della pipeline sulle tre piattaforme hardware considerate.
+
+\subsection{Misure di prestazione}
+
+Per i componenti TTS e STT, l'indicatore scelto per la valutazione delle prestazioni è stato l'RTF, calcolato in accordo con la sua definizione formale, ovvero come rapporto tra il tempo di elaborazione richiesto dal modello e la durata effettiva del file audio di riferimento. In termini operativi, la durata dei file audio è stata determinata mediante la libreria Python \texttt{wave} \cite{python_wave}, che consente di estrarre in maniera precisa i metadati relativi al numero di frame e alla frequenza di campionamento, da cui viene ricavata la lunghezza temporale del segnale. Il tempo di elaborazione è stato invece misurato utilizzando la libreria \texttt{time} \cite{python_time}, in grado di fornire una risoluzione temporale sufficiente a catturare le variazioni anche di task molto rapidi, come avviene nel caso della Jetson AGX Orin.
+
+Per ciascuna operazione di sintesi o trascrizione è stato così calcolato un valore di RTF, rappresentativo della velocità relativa del sistema rispetto al tempo reale. Poiché ogni singola esecuzione può essere influenzata da fattori contingenti, quali la variabilità introdotta dal sistema operativo o la gestione della memoria, si è scelto di ripetere più volte la procedura e di considerare come valore finale la media dei risultati ottenuti. I valori riportati in \tab\ref{tab:task_metrics} corrispondono pertanto a una misura statisticamente più robusta e confrontabile tra piattaforme differenti.
+
+Per l'inferenza LM, la valutazione è stata condotta in modo analogo, ma adottando come indicatore il throughput, espresso in token/s. In questo caso non è stato necessario calcolare manualmente il valore, poiché il runtime Ollama fornisce direttamente una misura interna del numero di token elaborati nell'unità di tempo. Anche in questo caso, per garantire la significatività dei dati, le misure sono state ripetute su più esecuzioni consecutive con input diversi, in modo da ridurre l'influenza di possibili anomalie locali e ottenere un valore medio rappresentativo. La \tab\ref{tab:task_metrics} riporta pertanto le prestazioni medie del modello LM utilizzato sulle tre piattaforme considerate.
+
+\subsection{Misure di energia}
+
+La caratterizzazione energetica ha richiesto l'adozione di metodologie differenti in funzione della piattaforma hardware. Sulla Nvidia Jetson AGX Orin e sul \emph{Raspberry Pi 5} è stato possibile effettuare le misure di potenza mediante strumenti software integrati, poiché entrambe le schede dispongono di circuiteria interna dedicata al monitoraggio dei consumi. Al contrario, la scheda \emph{STM32MP257F-EV1} non fornisce un sistema di monitoraggio nativo e richiede pertanto un approccio di tipo strumentale basato su acquisizioni dirette tramite oscilloscopio. In tutti i casi, le misure sono state eseguite su finestre temporali di 10 secondi, scelte per garantire un compromesso tra stabilità e rappresentatività: l'intervallo è infatti sufficientemente lungo da smussare le fluttuazioni di breve durata dovute a fenomeni transitori (cache miss, interrupt periferici, attività di sistema in background), ma al tempo stesso abbastanza contenuto da permettere la ripetizione delle acquisizioni in condizioni comparabili.
+
+\subsubsection{Approccio software}
+
+Per le piattaforme dotate di sensori interni, i consumi sono stati stimati interamente per via software, sfruttando le capacità di monitoraggio già integrate nel sistema. Questo approccio, oltre a risultare più rapido rispetto all'uso di strumentazione esterna, consente anche di semplificare notevolmente la procedura sperimentale e di ripetere facilmente le misure in più sessioni senza modificare la configurazione hardware.
+
+Sulla Nvidia Jetson AGX Orin è stata utilizzata la libreria \texttt{jetson-stats} \cite{jetson_stats}, che mette a disposizione un'interfaccia machine-friendly per accedere ai registri interni della scheda e monitorare in tempo reale la potenza assorbita dai principali domini di alimentazione. Tale libreria permette inoltre di raccogliere log temporizzati e di campionare i dati con granularità configurabile, così da ottenere valori medi e varianze su finestre temporali definite, garantendo un'analisi più accurata delle fluttuazioni.
+
+Sul Raspberry Pi 5, la stessa funzione è stata svolta tramite lo strumento \texttt{vcgencmd} \cite{raspberrypi_vcgencmd}, distribuito ufficialmente dal produttore e in grado di interrogare direttamente i registri del SoC per fornire informazioni sulle tensioni operative e sulla corrente assorbita. Sebbene le funzionalità di questo tool siano più limitate rispetto alla libreria disponibile per la Jetson, esso offre comunque dati sufficientemente affidabili per una caratterizzazione dei consumi nei compiti considerati, con il vantaggio di essere nativamente supportato dall'ecosistema Raspberry.
+
+In entrambi i casi, le misure sono state eseguite durante l'esecuzione ripetuta dei task di sintesi e trascrizione, così da riempire completamente la finestra temporale di osservazione e ridurre l'impatto delle variazioni transitorie. I valori riportati corrispondono quindi a una media calcolata sull'intero intervallo, che costituisce una stima più robusta del comportamento energetico complessivo. L'impiego di strumenti software integrati ha permesso di ottenere un quadro preciso e facilmente replicabile, senza la necessità di introdurre circuiti di misura esterni o di modificare la scheda, preservando così condizioni sperimentali quanto più possibile vicine a quelle operative reali.
+
+\subsubsection{Approccio hardware}
+
+Per la scheda STM32MP257F-EV1, la caratterizzazione energetica non può essere effettuata tramite strumenti software integrati, poiché la piattaforma non dispone di un sistema di monitoraggio nativo dei consumi. Per questa ragione, le misure sono state condotte seguendo la procedura definita nella nota applicativa del produttore \cite{an5730}, che descrive in dettaglio la metodologia da applicare.
+
+La scheda espone una porta di misurazione dedicata, attraverso la quale sono accessibili i test pin relativi ai sei domini di alimentazione principali più la linea di massa. Come illustrato in \fig\ref{fig:stm32mp2_measure_port}, ciascun dominio può essere monitorato individualmente, consentendo così una caratterizzazione fine del contributo di potenza associato a ogni sezione del sistema.
+
+\begin{figure}[htbp]
+\centering
+% \fbox{\rule{0pt}{0.35\textwidth}\rule{0.65\textwidth}{0pt}}
+\includegraphics[width=0.35\textwidth]{stm32mp2_measure_port.jpg}
+\caption{Porta di misurazione presente sulla STM32MP257F-EV1 con test pin dedicati ai sei domini di alimentazione e alla linea di massa.}
+\label{fig:stm32mp2_measure_port}
+\end{figure}
+
+La misurazione avviene rilevando la caduta di tensione ai capi delle resistenze shunt già integrate nel circuito, poste in serie ai sei domini di alimentazione. Tuttavia, per poter effettuare tale operazione è necessario rimuovere le resistenze a zero ohm che si trovano montate in parallelo agli shunt, come indicato dal produttore. Queste resistenze, visibili in \fig\ref{fig:stm32mp2_zeroohm}, cortocircuitano di fatto gli shunt annullando la caduta di tensione; la loro rimozione è quindi condizione necessaria per consentire la caratterizzazione energetica accurata del sistema.
+
+\begin{figure}[t]
+\centering
+% \fbox{\rule{0pt}{0.35\textwidth}\rule{0.55\textwidth}{0pt}}
+\includegraphics[width=\textwidth]{stm32mp2_zeroohm.jpg}
+\caption{Dettaglio della STM32MP257F-EV1 con le resistenze da rimuovere per le misurazioni di potenza evidenziate in rosso. Per avere un'indicazione sulle dimensioni si consideri che il chip STPMIC25 al centro dell'immagine è grande 6.4\,mm$\times$6.4\,mm.}
+\label{fig:stm32mp2_zeroohm}
+\end{figure}
+
+I valori nominali delle resistenze shunt e le tensioni di alimentazione di ciascun dominio sono sintetizzati in \tab\ref{tab:stm32mp2_shunt}. Tali valori costituiscono i parametri di riferimento per la determinazione della corrente assorbita e, conseguentemente, della potenza erogata a ciascun dominio.
+
+\begin{table}[htbp]
+\centering
+\caption{Valori nominali degli shunt e tensioni di alimentazione dei domini della STM32MP257F-EV1.}
+\label{tab:stm32mp2_shunt}
+\setlength{\tabcolsep}{10pt}
+\begin{tabular}{l c c}
+\toprule
+\textbf{Dominio} & $\bm{\mathrm{R}}_{\bm{\mathrm{shunt}}}$ [\(\bm{\Omega}\)] & $\bm{\mathrm{V}}_{\bm{\mathrm{domain}}}$ \textbf{[V]} \\
+\midrule
+CPU   & 0.100 & 0.80 \\
+CORE  & 0.033 & 0.82 \\
+GPU   & 0.033 & 0.80 \\
+VDDIO & 0.330 & 3.30 \\
+1V8   & 0.330 & 1.80 \\
+DDR   & 0.100 & 1.20 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+Una volta rimosse le resistenze a zero ohm, la procedura di misura si svolge rilevando la caduta di tensione sugli shunt mediante un oscilloscopio, nello specifico un Digilent Analog Discovery 3 \cite{analog_discovery3}. Da questa grandezza, nota la resistenza, si ricava la corrente assorbita da ciascun dominio. La potenza istantanea viene quindi calcolata moltiplicando la corrente per la tensione nominale del dominio stesso. Poiché l'oscilloscopio dispone di due soli canali, l'acquisizione deve essere ripetuta tre volte per coprire tutti i sei domini; il consumo complessivo viene infine ottenuto come somma dei contributi parziali.
+
+\begin{figure*}[htbp]
+    \centering
+%     \fbox{\rule{0pt}{0.35\textwidth}\rule{0.55\textwidth}{0pt}}
+    \includegraphics[width=\textwidth]{piper_meas.png}
+    \caption{Traccia di misura dell'oscilloscopio sui domini \textit{Core} e \textit{CPU} della STM32MP2 durante l'esecuzione di Piper.}
+    \label{fig:oscilloscope}
+\end{figure*}
+
+A titolo esemplificativo, la \fig\ref{fig:oscilloscope} mostra la traccia acquisita durante l'esecuzione del modello Piper, relativa ai domini di potenza \textit{Core} (canale 1, linea arancione) e \textit{CPU} (canale 2, linea blu). L'oscilloscopio fornisce il valore medio della tensione misurata ai capi dello shunt, che viene successivamente utilizzato per il calcolo della potenza media assorbita su una finestra temporale di 10 secondi. Questa procedura, sebbene più complessa rispetto al monitoraggio software, consente di ottenere un quadro estremamente dettagliato del consumo energetico della piattaforma, distinguendo il contributo dei diversi sottosistemi.
+
+\begin{table}[b]
+\centering
+\caption{Utilizzo della RAM in MB per ogni componente della pipeline e dispositivo.}
+\label{tab:ram_usage}
+\begin{tabular}{l c c c}
+\toprule
+\textbf{Task} &
+\makecell{\textbf{Nvidia Jetson}\\\textbf{Orin AGX}} &
+\makecell{\textbf{Raspberry}\\\textbf{Pi 5}} &
+\makecell{\textbf{STM32}\\\textbf{MP257F-EV1}} \\
+\midrule
+Moonshine & 816.98
+      & \textbf{800.45}
+      & 1104.64 \\
+Piper & 377.16
+      & \textbf{354.50}
+      & 357.59 \\
+Granite 3.3 & 7739.52
+      & 6139.34
+      & \textbf{3490.66} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[p]
+\centering
+\caption{Metriche di prestazione per ogni componente della pipeline e dispositivo.}
+\label{tab:task_metrics}
+\begin{tabular}{l l c c c}
+\toprule
+\textbf{Task} & \makecell{\textbf{Metric}} &
+\makecell{\textbf{Nvidia Jetson}\\\textbf{Orin AGX}} &
+\makecell{\textbf{Raspberry}\\\textbf{Pi 5}} &
+\makecell{\textbf{STM32}\\\textbf{MP257F-EV1}} \\
+\midrule
+Moonshine   & \makecell{RTF\\{[\phantom{o}]}}           & \textbf{0.0874} & 0.1924 & 1.5004 \\
+Piper       & \makecell{RTF\\{[\phantom{o}]}}           & \textbf{0.0593} & 0.1394 & 1.8392 \\
+Granite 3.3 & \makecell{Throughput\\{[tok./s]}} & \textbf{14.792} & 2.388 & 0.00369 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[p]
+\centering
+\caption{Consumo energetico in idle per ogni dispositivo considerato.}
+\label{tab:power_idle}
+\begin{tabular}{l c c c}
+\toprule
+\textbf{State} &
+\makecell{\textbf{Nvidia Jetson}\\\textbf{Orin AGX}} &
+\makecell{\textbf{Raspberry}\\\textbf{Pi 5}} &
+\makecell{\textbf{STM32}\\\textbf{MP257F-EV1}} \\
+\midrule
+Idle & 8.138 W & 2.136 W & \textbf{0.573 W} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[p]
+\centering
+\caption{Consumo energetico netto per ogni compito e piattaforma considerata.}
+\label{tab:net_power}
+\begin{tabular}{l c c c}
+\toprule
+\textbf{Task} &
+\makecell{\textbf{Nvidia Jetson}\\\textbf{Orin AGX}} &
+\makecell{\textbf{Raspberry}\\\textbf{Pi 5}} &
+\makecell{\textbf{STM32}\\\textbf{MP257F-EV1}} \\
+\midrule
+Moonshine & 9.309 W
+      & 6.475 W
+      & \textbf{0.321 W} \\
+Piper & 8.790 W
+      & 6.857 W
+      & \textbf{0.237 W} \\
+Granite 3.3 & 25.039 W
+      & 7.550 W
+      & \textbf{0.071 W} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[bp]
+\centering
+\caption{Indicatori di prestazione normalizzati rispetto al consumo netto per ogni componente della pipeline e piattaforma considerata.}
+\label{tab:normalized_metrics}
+\begin{tabular}{l l c c c}
+\toprule
+\textbf{Task} & \makecell{\textbf{Metric}} &
+\makecell{\textbf{Nvidia Jetson}\\\textbf{Orin AGX}} &
+\makecell{\textbf{Raspberry}\\\textbf{Pi 5}} &
+\makecell{\textbf{STM32}\\\textbf{MP257F-EV1}} \\
+\midrule
+Moonshine   & \makecell{RTF$\times$net pow.\\{[W]}}           & 0.81359 & 1.24579 & \textbf{0.48229} \\
+Piper       & \makecell{RTF$\times$net pow.\\{[W]}}           & 0.52124 & 0.95589 & \textbf{0.43564} \\
+Granite 3.3 & \makecell{Tp./net pow.\\{[tok./s/W]}} & \textbf{0.59076} & 0.31628 & 0.05178 \\
+\bottomrule
+\end{tabular}
+\end{table}
