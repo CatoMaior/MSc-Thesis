@@ -1,8 +1,6 @@
 \chapter{Discussione}
 \label{chap:discussion}
 
-\section{Obiettivi e perimetro della discussione}
-
 La presente sezione commenta e discute criticamente le evidenze emerse dalla valutazione sperimentale, con l'obiettivo di interpretare in modo organico l'impatto delle scelte architetturali e dei vincoli di risorse sulle prestazioni osservate nelle tre piattaforme considerate. L'analisi dei risultati sperimentali fornisce una visione complessiva del comportamento dei dispositivi sottoposti agli stessi carichi della pipeline, mettendo in evidenza il ruolo dei colli di bottiglia computazionali, della disponibilità di memoria e del profilo energetico nel determinare la qualità dell'interazione e la sostenibilità dell'esecuzione a livello edge. In tal senso, prestazioni, consumi ed efficienza non vengono trattati come metriche isolate, ma come dimensioni interdipendenti da leggere congiuntamente.
 
 Occorre inoltre osservare che un confronto diretto con la letteratura esistente ha portata limitata. La maggior parte dei lavori esaminati in \ref{sec:sota_assistants} esegue l'inferenza in cloud e non riporta misure di memoria, consumi energetici o breakdown prestazionali, rendendo il confronto con scenari edge non praticabile. Tra i lavori analizzati nel Capitolo \ref{chap:sota} è riportato anche uno studio che impiega un LM in esecuzione locale sul dispositivo (\cite{yin2025harmonyhumanawareresponsivemodular}); in quel caso, però, non vengono riportate le metriche qui adottate. Pertanto, anche in presenza di esecuzione locale, le differenze di protocollo sperimentale e l'assenza di indicatori omogenei impediscono un confronto quantitativo diretto con i risultati presentati.
