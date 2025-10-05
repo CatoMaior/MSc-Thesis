@@ -43,7 +43,7 @@ Come mostrato in \fig\ref{fig:raspberrypi5}, l'architettura compatta della sched
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.55\textwidth]{raspberrypi5.png}
-\caption{Vista del \emph{Raspberry Pi 5}, con CPU ARM Cortex-A76 quad-core e memoria LPDDR4X integrata, dotato di interfacce video, di rete e di espansione che ne abilitano l'impiego in scenari di edge computing.}
+\caption{Vista del Raspberry Pi 5, con CPU ARM Cortex-A76 quad-core e memoria LPDDR4X integrata, dotato di interfacce video, di rete e di espansione che ne abilitano l'impiego in scenari di edge computing.}
 \label{fig:raspberrypi5}
 \end{figure}
 
@@ -55,7 +55,7 @@ Un aspetto di rilievo che distingue la STM32MP257F-EV1 dalle schede tradizionali
 
 Dal punto di vista dell'espandibilità, la scheda si presenta come un ambiente completo per lo sviluppo, offrendo un'ampia dotazione di interfacce di I/O. Tra queste si annoverano tre porte Ethernet Gigabit con supporto TSN (Time-Sensitive Networking), due linee CAN FD per la comunicazione industriale, una porta USB Type-C con modalità Dual Role Power (DRP), porte USB Host, slot mini-PCIe e micro-SD, nonché connettori dedicati per videocamere e display. Sono inoltre disponibili GPIO generici e header mikroBUS, che consentono l'integrazione di moduli esterni. A supporto delle attività di sviluppo, la board integra un debugger STLINK-V3EC, che semplifica notevolmente le operazioni di programmazione e debug in fase di prototipazione.
 
-Il supporto software è fornito dalla distribuzione \emph{OpenSTLinux}, sviluppata direttamente dal produttore del microcontrollore e basata su Linux, affiancata da un ecosistema di strumenti consolidati per lo sviluppo embedded, tra cui Yocto, Buildroot e STM32CubeIDE. Questa disponibilità consente di sfruttare un ambiente di sviluppo già maturo, riducendo le barriere di ingresso e garantendo compatibilità con metodologie standardizzate di integrazione e deploy.
+Il supporto software è fornito dalla distribuzione \emph{OpenSTLinux}, sviluppata direttamente dal produttore del microcontrollore e basata su Linux, affiancata da un ecosistema di strumenti consolidati per lo sviluppo embedded, tra cui \emph{Yocto}, \emph{Buildroot} e \emph{STM32CubeIDE}. Questa disponibilità consente di sfruttare un ambiente di sviluppo già maturo, riducendo le barriere di ingresso e garantendo compatibilità con metodologie standardizzate di integrazione e deploy.
 
 Un elemento che differenzia la STM32MP257F-EV1 rispetto alle altre due piattaforme analizzate in questo lavoro (Jetson AGX Orin e Raspberry Pi 5) è la scelta progettuale relativa al sistema di raffreddamento. Mentre le prime due piattaforme adottano un raffreddamento attivo basato su ventola, la STM32MP257F-EV1 è concepita per funzionare senza alcun sistema di dissipazione dedicato: né una ventola, né un dissipatore passivo sono presenti sulla scheda, lasciando il chip privo di elementi di raffreddamento aggiuntivi. Come mostrato in \fig\ref{fig:stm32mp257f}, questa soluzione estremamente minimale comporta diversi vantaggi, quali la riduzione della complessità meccanica e dei potenziali punti di guasto, l'assenza totale di rumore acustico, una maggiore affidabilità in scenari di funzionamento continuativo e la possibilità di impiego in contesti in cui qualsiasi sistema di raffreddamento aggiuntivo, anche passivo, risulterebbe ingombrante o non desiderabile.
 
@@ -213,7 +213,7 @@ Per l'inferenza LM, la valutazione è stata condotta in modo analogo, ma adottan
 
 \subsection{Misure di energia}
 
-La caratterizzazione energetica ha richiesto l'adozione di metodologie differenti in funzione della piattaforma hardware. Sulla Nvidia Jetson AGX Orin e sul \emph{Raspberry Pi 5} è stato possibile effettuare le misure di potenza mediante strumenti software integrati, poiché entrambe le schede dispongono di circuiteria interna dedicata al monitoraggio dei consumi. Al contrario, la scheda \emph{STM32MP257F-EV1} non fornisce un sistema di monitoraggio nativo e richiede pertanto un approccio di tipo strumentale basato su acquisizioni dirette tramite oscilloscopio. In tutti i casi, le misure sono state eseguite su finestre temporali di 10 secondi, scelte per garantire un compromesso tra stabilità e rappresentatività: l'intervallo è infatti sufficientemente lungo da smussare le fluttuazioni di breve durata dovute a fenomeni transitori (cache miss, interrupt periferici, attività di sistema in background), ma al tempo stesso abbastanza contenuto da permettere la ripetizione delle acquisizioni in condizioni comparabili.
+La caratterizzazione energetica ha richiesto l'adozione di metodologie differenti in funzione della piattaforma hardware. Sulla Nvidia Jetson AGX Orin e sul Raspberry Pi 5 è stato possibile effettuare le misure di potenza mediante strumenti software integrati, poiché entrambe le schede dispongono di circuiteria interna dedicata al monitoraggio dei consumi. Al contrario, la scheda STM32MP257F-EV1 non fornisce un sistema di monitoraggio nativo e richiede pertanto un approccio di tipo strumentale basato su acquisizioni dirette tramite oscilloscopio. In tutti i casi, le misure sono state eseguite su finestre temporali di 10 secondi, scelte per garantire un compromesso tra stabilità e rappresentatività: l'intervallo è infatti sufficientemente lungo da smussare le fluttuazioni di breve durata dovute a fenomeni transitori (cache miss, interrupt periferici, attività di sistema in background), ma al tempo stesso abbastanza contenuto da permettere la ripetizione delle acquisizioni in condizioni comparabili.
 
 \subsubsection{Approccio software}
 
@@ -277,11 +277,11 @@ Una volta rimosse le resistenze a zero ohm, la procedura di misura si svolge ril
     \centering
 %     \fbox{\rule{0pt}{0.35\textwidth}\rule{0.55\textwidth}{0pt}}
     \includegraphics[width=\textwidth]{piper_meas.png}
-    \caption{Traccia di misura dell'oscilloscopio sui domini \textit{Core} e \textit{CPU} della STM32MP2 durante l'esecuzione di Piper.}
+    \caption{Traccia di misura dell'oscilloscopio sui domini \emph{Core} e \emph{CPU} della STM32MP2 durante l'esecuzione di Piper.}
     \label{fig:oscilloscope}
 \end{figure*}
 
-A titolo esemplificativo, la \fig\ref{fig:oscilloscope} mostra la traccia acquisita durante l'esecuzione del modello Piper, relativa ai domini di potenza \textit{Core} (canale 1, linea arancione) e \textit{CPU} (canale 2, linea blu). L'oscilloscopio fornisce il valore medio della tensione misurata ai capi dello shunt, che viene successivamente utilizzato per il calcolo della potenza media assorbita su una finestra temporale di 10 secondi. Questa procedura, sebbene più complessa rispetto al monitoraggio software, consente di ottenere un quadro estremamente dettagliato del consumo energetico della piattaforma, distinguendo il contributo dei diversi sottosistemi.
+A titolo esemplificativo, la \fig\ref{fig:oscilloscope} mostra la traccia acquisita durante l'esecuzione del modello Piper, relativa ai domini di potenza \emph{Core} (canale 1, linea arancione) e \emph{CPU} (canale 2, linea blu). L'oscilloscopio fornisce il valore medio della tensione misurata ai capi dello shunt, che viene successivamente utilizzato per il calcolo della potenza media assorbita su una finestra temporale di 10 secondi. Questa procedura, sebbene più complessa rispetto al monitoraggio software, consente di ottenere un quadro estremamente dettagliato del consumo energetico della piattaforma, distinguendo il contributo dei diversi sottosistemi.
 
 \begin{table}[b]
 \centering
