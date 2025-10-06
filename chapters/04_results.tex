@@ -1,7 +1,13 @@
 \chapter{Risultati sperimentali}
-\label{chap:impl}
+\label{chap:results}
 
-In questo capitolo si presentano i risultati sperimentali ottenuti su tre piattaforme eterogenee di fascia consumer con vincoli differenti in termini di potenza di calcolo, consumo energetico e dotazione di memoria. L'analisi è stata impostata per misurare, in condizioni controllate e riproducibili, l'impatto dei singoli componenti della pipeline sulle risorse di sistema e sulla reattività end-to-end, con l'obiettivo di quantificare la reale possibilità di dispiegamento su dispositivi a capacità computazionale crescente. Le prove sono state condotte mediante script minimali che isolano i singoli task e, per la caratterizzazione energetica, combinando strumenti software nativi (quando disponibili) con misure strumentali su domini di alimentazione dedicati. Nel seguito, dopo la descrizione dei dispositivi e delle periferiche audio impiegate, vengono presentate le metriche adottate, la procedura sperimentale e le tabelle di sintesi dei risultati, così da evidenziare, per ciascuna architettura, i compromessi tra latenza, occupazione di memoria ed efficienza energetica che più influenzano l'impiego della pipeline in scenari operativi all'edge.
+In questo capitolo si presentano e si analizzano in modo congiunto i risultati sperimentali ottenuti su tre piattaforme eterogenee di fascia consumer, caratterizzate da differenti vincoli in termini di potenza di calcolo, consumo energetico e dotazione di memoria. L'obiettivo complessivo è duplice: da un lato, quantificare in condizioni controllate e riproducibili l'impatto dei singoli componenti della pipeline sulle risorse di sistema e sulla reattività end-to-end; dall'altro, interpretare in modo organico le evidenze emerse, così da comprendere come le scelte architetturali e i limiti di risorse influenzino le prestazioni osservate nelle diverse configurazioni hardware.
+
+Le prove sono state condotte mediante script minimali che isolano i singoli task della pipeline e, per la caratterizzazione energetica, combinando strumenti software nativi (quando disponibili) con misure strumentali su domini di alimentazione dedicati. Le metriche adottate, già descritte in modo approfondito nel capitolo precedente, comprendono latenza, occupazione di memoria ed efficienza energetica, analizzate non come dimensioni indipendenti ma come fattori interdipendenti che concorrono a determinare la qualità dell'interazione e la sostenibilità dell'esecuzione a livello edge.
+
+Per quanto concerne l'analisi dei dati ottenuti, occorre precisare che un confronto diretto con la letteratura esistente risulta di portata limitata. La maggior parte dei lavori analizzati nel Capitolo~\ref{chap:sota} esegue l'inferenza in cloud e non riporta misure di memoria, consumi energetici o analisi prestazionali, rendendo non praticabile un confronto con scenari di esecuzione locale. Inoltre, l'unico studio che adotta un LM in esecuzione locale (\cite{yin2025harmonyhumanawareresponsivemodular}) non fornisce metriche comparabili con quelle qui adottate, a causa di differenze di protocollo e dell'assenza di indicatori omogenei.
+
+Alla luce di tali limitazioni, si è scelto di introdurre un termine di paragone alternativo e più informativo: il dialogo umano. Poiché il confronto con la letteratura non consente di trarre conclusioni robuste, il riferimento viene spostato su un benchmark funzionale indipendente dalla piattaforma, ossia la turnazione tipica della conversazione naturale. Tale prospettiva consente di valutare le prestazioni in chiave d'uso, considerando non solo la rapidità con cui la pipeline elabora un compito, ma anche la misura in cui la latenza complessiva si avvicina alle soglie percepite come naturali dall'utente. Le sezioni successive discutono quindi l'utilizzo della memoria, le metriche di prestazione, il profilo energetico e l'efficienza normalizzata, mettendo tali risultati in relazione con i tempi di conversazione e con il divario rispetto al comportamento umano.
 
 \section{Dispositivi}
 
@@ -42,7 +48,7 @@ Come mostrato in \fig\ref{fig:raspberrypi5}, l'architettura compatta della sched
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.55\textwidth]{raspberrypi5.png}
+\includegraphics[width=0.45\textwidth]{raspberrypi5.png}
 \caption{Vista del Raspberry Pi 5, con CPU ARM Cortex-A76 quad-core e memoria LPDDR4X integrata, dotato di interfacce video, di rete e di espansione che ne abilitano l'impiego in scenari di edge computing.}
 \label{fig:raspberrypi5}
 \end{figure}
@@ -157,31 +163,7 @@ In \fig\ref{fig:audio_setup} sono illustrati i due setup audio realizzati rispet
 \label{fig:audio_setup}
 \end{figure}
 
-\section{Metriche di valutazione}
-
-La scelta e la definizione delle metriche rappresentano un aspetto fondamentale in qualunque processo di valutazione delle prestazioni, ma assumono un ruolo ancora più critico quando si opera in scenari caratterizzati da vincoli stringenti come quelli propri delle piattaforme embedded. In tali contesti, infatti, non è sufficiente limitarsi a misurare la capacità di calcolo o la rapidità di esecuzione di un algoritmo, poiché entrano in gioco ulteriori fattori determinanti quali il consumo energetico, l'efficienza nell'uso della memoria e la possibilità di garantire un funzionamento stabile e continuativo nel tempo. L'adozione di metriche appropriate consente quindi non solo di quantificare le prestazioni dei modelli considerati, ma anche di valutare la loro reale idoneità all'impiego in sistemi destinati a operare all'edge, dove le risorse sono limitate e il bilanciamento tra velocità, accuratezza ed efficienza energetica diventa imprescindibile. Per questa ragione, la definizione delle metriche è centrale nell'analisi qui condotta.
-
-\subsection{Metriche di prestazione}
-
-Per ciascun componente della pipeline e per ciascun dispositivo considerato, sono state prese in esame tre grandezze fondamentali: l'utilizzo massimo di memoria RAM, un indicatore di prestazioni e il consumo medio di potenza. L'analisi congiunta di queste tre dimensioni consente di ottenere una visione completa del comportamento del sistema, poiché da un lato la memoria definisce il limite massimo entro cui l'esecuzione può avvenire senza interruzioni o problemi di allocazione, dall'altro le prestazioni quantificano la rapidità ed efficienza con cui i modelli vengono eseguiti, mentre il consumo energetico determina la sostenibilità dell'approccio su piattaforme embedded caratterizzate da budget di potenza ridotti.
-
-Nel caso specifico dei modelli di sintesi e riconoscimento vocale, ovvero Piper per il TTS e Moonshine per lo STT, l'indicatore prestazionale adottato è stato il \emph{Real Time Factor} (RTF) \cite{pratap20b_interspeech}. L'RTF è definito come il rapporto tra il tempo di elaborazione necessario per produrre l'output (sintesi o trascrizione) e la durata del file audio in ingresso. In termini pratici, se per un audio di 10 secondi il sistema impiega esattamente 10 secondi a generare il risultato, il valore di RTF sarà pari a 1, e ciò corrisponde a un'elaborazione in tempo reale. Se il tempo di elaborazione scende a 5 secondi, l'RTF assume valore 0.5, segnalando una capacità di elaborazione due volte più rapida del tempo reale. Al contrario, se lo stesso compito richiede 20 secondi, l'RTF sarà pari a 2, evidenziando un'elaborazione due volte più lenta. Questa metrica risulta particolarmente adatta a quantificare la fruibilità di sistemi vocali interattivi, nei quali un RTF vicino o inferiore a 1 costituisce condizione necessaria per garantire un'esperienza naturale e priva di ritardi percepibili dall'utente.
-
-Per quanto riguarda invece l'inferenza dell'LM, il parametro scelto è stato il \emph{throughput}, misurato in token al secondo. In questo contesto, il termine token indica l'unità base di elaborazione testuale utilizzata dai modelli di linguaggio, che può corrispondere a una parola intera, a una sottoparte della parola o a un simbolo, a seconda della segmentazione adottata. Il throughput rappresenta quindi il numero medio di token generati o elaborati dal modello in un secondo di tempo, costituendo un indicatore diretto della velocità con cui il sistema è in grado di sostenere compiti conversazionali o generativi. Ad esempio, un throughput pari a 20 token/s può risultare sufficiente per applicazioni di dialogo in tempo reale, mentre valori significativamente più bassi rischiano di introdurre ritardi percepibili nella generazione della risposta. Al contrario, valori elevati indicano la capacità della piattaforma di gestire carichi più intensivi o di garantire maggiore reattività anche in condizioni complesse.
-
-L'adozione congiunta di RTF per i compiti audio e di throughput per l'inferenza linguistica consente dunque di coprire in maniera completa le diverse tipologie di task della pipeline, fornendo una misura chiara e direttamente interpretabile della prontezza operativa del sistema nei diversi scenari d'uso.
-
-\subsection{Metriche di energia ed efficienza}
-
-Per quanto riguarda la caratterizzazione energetica, l'analisi ha previsto la misurazione del consumo medio di potenza di ciascun dispositivo sia in stato di inattività (idle), sia durante l'esecuzione dei diversi compiti previsti dalla pipeline. Questo approccio ha consentito di ottenere non soltanto una misura assoluta dei consumi, ma anche un'indicazione più precisa della quota di potenza effettivamente assorbita dall'elaborazione, distinguendola dal consumo di base necessario al semplice mantenimento del sistema in funzione. Per ogni task e per ogni piattaforma è stato quindi calcolato il consumo netto di potenza, definito come la differenza tra il consumo medio registrato sotto carico e il valore di riferimento rilevato in idle. Tale grandezza fornisce una misura più rappresentativa del reale costo energetico dei diversi processi di inferenza, consentendo confronti più significativi rispetto ai soli valori assoluti.
-
-Al fine di permettere un confronto equo tra architetture hardware eterogenee e di mettere in evidenza le potenzialità specifiche di ciascuna piattaforma, si è scelto di introdurre metriche di prestazione normalizzate rispetto al consumo energetico. In altri termini, non ci si è limitati a valutare la rapidità con cui i modelli sono stati eseguiti, ma si è considerato anche quanto efficientemente le risorse di calcolo siano state impiegate in relazione all'energia richiesta. Questa prospettiva è particolarmente rilevante in contesti embedded, dove il consumo di potenza non rappresenta soltanto un parametro accessorio, ma costituisce spesso il vincolo principale che condiziona la reale possibilità di adozione del sistema in scenari operativi, soprattutto in dispositivi alimentati a batteria o destinati a funzionare in modo continuativo.
-
-Più nel dettaglio, per i compiti di sintesi e riconoscimento vocale è stato adottato come indicatore il prodotto RTF$\times$consumo netto. Tale grandezza sintetizza in un unico valore sia la velocità relativa dell'elaborazione, sia il costo energetico per ottenerla: valori bassi indicano che l'elaborazione è rapida e ottenuta con un assorbimento ridotto, mentre valori elevati evidenziano una combinazione meno favorevole. Per quanto riguarda invece l'inferenza dell'LM, la metrica considerata è stata il rapporto throughput/consumo netto, espresso in token per secondo per watt. In questo caso, valori elevati indicano una piattaforma capace di produrre un numero elevato di token in relazione all'energia assorbita, quindi con una migliore efficienza complessiva.
-
-In linea generale, le condizioni operative più desiderabili corrispondono a un basso valore di RTF, a un throughput elevato e a un consumo netto di potenza contenuto. Ne consegue che valori ridotti di RTF$\times$consumo netto e valori elevati di throughput/consumo netto rappresentano un indicatore diretto di efficienza e costituiscono il riferimento principale per interpretare i risultati sperimentali. L'adozione di queste metriche normalizzate consente dunque di superare i limiti di un'analisi puramente prestazionale o puramente energetica, restituendo una valutazione più equilibrata che tiene conto simultaneamente della rapidità, della sostenibilità e dell'efficienza delle piattaforme in scenari di edge AI.
-
-\section{Procedura sperimentale}
+\section{Procedura sperimentale e dati ottenuti}
 
 Le misure relative all'uso della memoria e alle prestazioni sono state raccolte al di fuori dell'esecuzione completa della pipeline, attraverso l'impiego di script minimali dedicati, progettati specificamente per isolare i singoli componenti in fase di valutazione. Questa scelta metodologica è stata dettata dalla necessità di ridurre al minimo le interferenze introdotte dall'integrazione tra moduli eterogenei, che avrebbero inevitabilmente generato rumore di misura e reso meno attendibile l'analisi delle prestazioni intrinseche di ciascun task.
 
@@ -193,7 +175,7 @@ In sintesi, l'uso di script minimali rappresenta una scelta metodologica volta a
 
 Tutte le misure sono state effettuate in condizioni di carico realistico. In particolare, per il TTS sono stati considerati testi di input che producessero un parlato sintetizzato di circa 20 secondi di durata; per l'STT sono stati trascritti file audio di circa 20 secondi; per l'inferenza LM sono state predisposte richieste rappresentative di scenari d'uso tipici.
 
-\subsection{Misurazione dell'utilizzo della RAM}
+\subsection{Utilizzo della RAM}
 
 L'utilizzo massimo di memoria RAM è stato determinato monitorando il valore di \emph{Resident Set Size} (RSS) del processo incaricato di eseguire il compito in valutazione, utilizzando a tale scopo la libreria Python \texttt{psutil} \cite{psutil}. L'RSS rappresenta la quantità effettiva di memoria fisica occupata da un processo in un determinato istante, escludendo quindi la memoria virtuale non residente e fornendo un'indicazione diretta dell'impatto del task sulle risorse disponibili. Per garantire che la misura fosse quanto più possibile rappresentativa del singolo componente, l'osservazione è stata condotta isolando i processi responsabili dell'esecuzione delle diverse attività.
 
@@ -201,9 +183,39 @@ Nel caso dei modelli di sintesi e riconoscimento vocale, rispettivamente Piper e
 
 Un approccio differente è stato invece adottato per l'inferenza di Granite 3.3 tramite Ollama. In questo caso, infatti, l'architettura prevede l'esecuzione di un processo server persistente, già attivo prima dell'avvio dell'inferenza, al quale vengono successivamente inoltrate le richieste. La misurazione dell'RSS è stata pertanto condotta monitorando direttamente il processo server durante l'esecuzione del task, così da includere nella stima il contributo complessivo di memoria richiesto dall'ambiente runtime e dall'inferenza stessa. Questa modalità di misura riflette in maniera più realistica lo scenario d'uso di Ollama, in cui il server rimane in esecuzione continua e riceve richieste multiple, accumulando progressivamente l'impronta di memoria dei modelli caricati.
 
-I valori ottenuti con queste procedure sono riportati in \tab\ref{tab:ram_usage}, dove vengono messi a confronto i consumi di memoria dei diversi componenti della pipeline sulle tre piattaforme hardware considerate.
+\begin{table}[htbb]
+\centering
+\caption{Utilizzo della RAM in MB per ogni componente della pipeline e dispositivo.}
+\label{tab:ram_usage}
+\begin{tabular}{l c c c}
+\toprule
+\textbf{Task} &
+\makecell{\textbf{Nvidia Jetson}\\\textbf{Orin AGX}} &
+\makecell{\textbf{Raspberry}\\\textbf{Pi 5}} &
+\makecell{\textbf{STM32}\\\textbf{MP257F-EV1}} \\
+\midrule
+Moonshine & 816.98
+      & \textbf{800.45}
+      & 1104.64 \\
+Piper & 377.16
+      & \textbf{354.50}
+      & 357.59 \\
+Granite 3.3 & 7739.52
+      & 6139.34
+      & \textbf{3490.66} \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\subsection{Misure di prestazione}
+I valori ottenuti con queste procedure sono riportati in \tab\ref{tab:ram_usage}, dove vengono messi a confronto i consumi di memoria dei diversi componenti della pipeline sulle tre piattaforme hardware considerate. Osservando i dati registrati si nota che Moonshine e Piper hanno mantenuto un consumo di RAM relativamente uniforme tra le tre piattaforme analizzate. Tale andamento suggerisce che, per questi due modelli, le differenze principali non siano riconducibili al comportamento intrinseco degli algoritmi, bensì a componenti esterni come l'overhead del sistema operativo, i processi di servizio attivi in background e le librerie condivise necessarie al funzionamento della pipeline. In altri termini, il fabbisogno di memoria non varia in misura sostanziale al variare dell'hardware, ma riflette piuttosto il peso delle componenti software di supporto e delle politiche di gestione delle risorse implementate a livello di sistema.
+
+Un comportamento differente emerge invece nel caso di Granite, per il quale sono state riscontrate variazioni significative nell'uso della RAM. Questo fenomeno è attribuibile alla natura del modello, che richiede una gestione più complessa delle risorse durante l'inferenza, e al modo in cui il runtime adatta le proprie strategie alle capacità del dispositivo ospitante. Sulla Jetson Orin, ad esempio, la presenza di una quantità di RAM considerevole riduce la necessità di ottimizzare in maniera aggressiva l'allocazione dei buffer temporanei, che possono quindi rimanere in memoria senza incidere in modo critico sulle prestazioni complessive del dispositivo. Al contrario, sul Raspberry Pi 5, dove la dotazione di memoria è limitata a 8\,GB, il sistema è costretto a liberare in maniera più frequente le risorse non più utilizzate, così da mantenere un margine operativo sufficiente a garantire la stabilità dell'esecuzione. Questa scelta, pur introducendo un certo overhead di gestione, si rivela necessaria per evitare il rischio di saturazione della memoria e conseguenti interruzioni del processo.
+
+Il caso della STM32MP2 è ancora più peculiare: l'utilizzo di memoria osservato appare ridotto, ma tale risultato non deve essere interpretato come segno di maggiore efficienza. Con soli 4\,GB di RAM disponibili, la piattaforma non è in grado di contenere interamente in RAM i dati richiesti dal modello e ricorre sistematicamente alla memoria di swap su supporto FLASH. Questo meccanismo, pur consentendo al sistema di completare l'esecuzione, comporta conseguenze significative: da un lato, l'utilizzo di RAM effettivamente occupata sembra più basso rispetto agli altri dispositivi; dall'altro, l'accesso frequente a memoria secondaria introduce latenze elevate e riduce sensibilmente il throughput, come discusso nei paragrafi successivi. Inoltre, il ricorso a memoria di massa comporta un aumento dell'attività di input/output e potenziali effetti negativi sulla durata del supporto stesso.
+
+In sintesi, i dati riportati evidenziano tre scenari distinti: per Moonshine e Piper, un utilizzo della memoria stabile e principalmente condizionato dall'overhead del sistema; per Granite su Jetson Orin e Raspberry Pi 5, un consumo più variabile che riflette strategie diverse di gestione delle risorse; per STM32MP2, un apparente contenimento dell'uso di RAM che in realtà maschera un ricorso intensivo allo swap, con impatti diretti sulle prestazioni e sull'affidabilità a lungo termine. Pertanto, i valori mostrati in \tab\ref{tab:ram_usage} devono essere interpretati non soltanto come misure statiche, ma come indicatori del rapporto fra disponibilità di risorse e adattamento dei meccanismi di esecuzione adottati dalla pipeline.
+
+\subsection{Metriche di prestazione}
 
 Per i componenti TTS e STT, l'indicatore scelto per la valutazione delle prestazioni è stato l'RTF, calcolato in accordo con la sua definizione formale, ovvero come rapporto tra il tempo di elaborazione richiesto dal modello e la durata effettiva del file audio di riferimento. In termini operativi, la durata dei file audio è stata determinata mediante la libreria Python \texttt{wave} \cite{python_wave}, che consente di estrarre in maniera precisa i metadati relativi al numero di frame e alla frequenza di campionamento, da cui viene ricavata la lunghezza temporale del segnale. Il tempo di elaborazione è stato invece misurato utilizzando la libreria \texttt{time} \cite{python_time}, in grado di fornire una risoluzione temporale sufficiente a catturare le variazioni anche di task molto rapidi, come avviene nel caso della Jetson AGX Orin.
 
@@ -211,7 +223,31 @@ Per ciascuna operazione di sintesi o trascrizione è stato così calcolato un va
 
 Per l'inferenza LM, la valutazione è stata condotta in modo analogo, ma adottando come indicatore il throughput, espresso in token/s. In questo caso non è stato necessario calcolare manualmente il valore, poiché il runtime Ollama fornisce direttamente una misura interna del numero di token elaborati nell'unità di tempo. Anche in questo caso, per garantire la significatività dei dati, le misure sono state ripetute su più esecuzioni consecutive con input diversi, in modo da ridurre l'influenza di possibili anomalie locali e ottenere un valore medio rappresentativo. La \tab\ref{tab:task_metrics} riporta pertanto le prestazioni medie del modello LM utilizzato sulle tre piattaforme considerate.
 
-\subsection{Misure di energia}
+\begin{table}[htbp]
+\centering
+\caption{Metriche di prestazione per ogni componente della pipeline e dispositivo.}
+\label{tab:task_metrics}
+\begin{tabular}{l l c c c}
+\toprule
+\textbf{Task} & \makecell{\textbf{Metric}} &
+\makecell{\textbf{Nvidia Jetson}\\\textbf{Orin AGX}} &
+\makecell{\textbf{Raspberry}\\\textbf{Pi 5}} &
+\makecell{\textbf{STM32}\\\textbf{MP257F-EV1}} \\
+\midrule
+Moonshine   & \makecell{RTF\\{[\phantom{o}]}}           & \textbf{0.0874} & 0.1924 & 1.5004 \\
+Piper       & \makecell{RTF\\{[\phantom{o}]}}           & \textbf{0.0593} & 0.1394 & 1.8392 \\
+Granite 3.3 & \makecell{Throughput\\{[tok./s]}} & \textbf{14.792} & 2.388 & 0.00369 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Per quanto riguarda Moonshine e Piper, l'analisi mostra che sia sulla Jetson Orin sia sul Raspberry Pi 5 l'elaborazione avviene con velocità superiore al tempo reale, condizione che rende questi modelli adatti a un utilizzo interattivo in contesti pratici. Tale risultato conferma che, per compiti di riconoscimento e sintesi vocale, entrambe le piattaforme dispongono di risorse di calcolo sufficienti a garantire un'elaborazione immediata, con margini di prestazione tali da tollerare eventuali variazioni di carico o condizioni operative meno favorevoli. Sulla scheda STM32MP257F-EV1, invece, l'esecuzione di Moonshine e Piper risulta più lenta del tempo reale, evidenziando come la limitata potenza computazionale impedisca un impiego interattivo stabile, soprattutto in scenari di conversazione continua o di richieste vocali ravvicinate.
+
+Il quadro è differente nel caso di Granite, che mostra un comportamento molto più variabile a seconda della piattaforma. Sulla Jetson Orin il throughput è sensibilmente più alto rispetto a quello osservato sul Raspberry Pi 5, con un margine che in alcuni casi raggiunge ordini di grandezza di differenza. Questo andamento riflette l'impatto determinante della presenza di una GPU ad alte prestazioni e di un'architettura ottimizzata per il calcolo parallelo, elementi che consentono alla Orin di sostenere carichi complessi tipici degli LM senza penalizzazioni significative in termini di tempo di risposta. Al contrario, il Raspberry Pi 5, pur garantendo buoni risultati per i modelli più leggeri, manifesta una netta riduzione del throughput quando viene eseguito Granite, segnalando che la piattaforma si trova prossima ai propri limiti di capacità elaborativa e di gestione della memoria.
+
+Il caso più critico è rappresentato dalla STM32MP2, che raggiunge valori estremamente bassi di throughput. Questo risultato non è dovuto soltanto alle ridotte capacità computazionali intrinseche della CPU, ma è in larga misura conseguenza della forte pressione sulla memoria principale. In assenza di risorse RAM sufficienti, il sistema è costretto a ricorrere allo spazio di swap su memoria FLASH, con un impatto diretto sulle prestazioni complessive. L'accesso alla memoria secondaria, caratterizzato da latenze molto più elevate rispetto alla memoria RAM, introduce un collo di bottiglia che si riflette in attese frequenti della CPU per il caricamento dei dati necessari all'inferenza. Ne consegue una drastica riduzione del throughput effettivo, con tempi di elaborazione che non risultano compatibili con un utilizzo interattivo né con scenari applicativi che richiedano continuità di servizio. In tale contesto, l'apparente possibilità di eseguire Granite sulla piattaforma è quindi solo teorica, poiché nella pratica l'esperienza d'uso risulta fortemente compromessa dalle limitazioni imposte dalla gestione della memoria e dalla lentezza del supporto di archiviazione.
+
+\subsection{Metriche di energia}
 
 La caratterizzazione energetica ha richiesto l'adozione di metodologie differenti in funzione della piattaforma hardware. Sulla Nvidia Jetson AGX Orin e sul Raspberry Pi 5 è stato possibile effettuare le misure di potenza mediante strumenti software integrati, poiché entrambe le schede dispongono di circuiteria interna dedicata al monitoraggio dei consumi. Al contrario, la scheda STM32MP257F-EV1 non fornisce un sistema di monitoraggio nativo e richiede pertanto un approccio di tipo strumentale basato su acquisizioni dirette tramite oscilloscopio. In tutti i casi, le misure sono state eseguite su finestre temporali di 10 secondi, scelte per garantire un compromesso tra stabilità e rappresentatività: l'intervallo è infatti sufficientemente lungo da smussare le fluttuazioni di breve durata dovute a fenomeni transitori (cache miss, interrupt periferici, attività di sistema in background), ma al tempo stesso abbastanza contenuto da permettere la ripetizione delle acquisizioni in condizioni comparabili.
 
@@ -270,7 +306,6 @@ DDR   & 0.100 & 1.20 \\
 \end{tabular}
 \end{table}
 
-
 Una volta rimosse le resistenze a zero ohm, la procedura di misura si svolge rilevando la caduta di tensione sugli shunt mediante un oscilloscopio, nello specifico un Digilent Analog Discovery 3 \cite{analog_discovery3}. Da questa grandezza, nota la resistenza, si ricava la corrente assorbita da ciascun dominio. La potenza istantanea viene quindi calcolata moltiplicando la corrente per la tensione nominale del dominio stesso. Poiché l'oscilloscopio dispone di due soli canali, l'acquisizione deve essere ripetuta tre volte per coprire tutti i sei domini; il consumo complessivo viene infine ottenuto come somma dei contributi parziali.
 
 \begin{figure*}[htbp]
@@ -283,49 +318,11 @@ Una volta rimosse le resistenze a zero ohm, la procedura di misura si svolge ril
 
 A titolo esemplificativo, la \fig\ref{fig:oscilloscope} mostra la traccia acquisita durante l'esecuzione del modello Piper, relativa ai domini di potenza \emph{Core} (canale 1, linea arancione) e \emph{CPU} (canale 2, linea blu). L'oscilloscopio fornisce il valore medio della tensione misurata ai capi dello shunt, che viene successivamente utilizzato per il calcolo della potenza media assorbita su una finestra temporale di 10 secondi. Questa procedura, sebbene più complessa rispetto al monitoraggio software, consente di ottenere un quadro estremamente dettagliato del consumo energetico della piattaforma, distinguendo il contributo dei diversi sottosistemi.
 
-\begin{table}[b]
-\centering
-\caption{Utilizzo della RAM in MB per ogni componente della pipeline e dispositivo.}
-\label{tab:ram_usage}
-\begin{tabular}{l c c c}
-\toprule
-\textbf{Task} &
-\makecell{\textbf{Nvidia Jetson}\\\textbf{Orin AGX}} &
-\makecell{\textbf{Raspberry}\\\textbf{Pi 5}} &
-\makecell{\textbf{STM32}\\\textbf{MP257F-EV1}} \\
-\midrule
-Moonshine & 816.98
-      & \textbf{800.45}
-      & 1104.64 \\
-Piper & 377.16
-      & \textbf{354.50}
-      & 357.59 \\
-Granite 3.3 & 7739.52
-      & 6139.34
-      & \textbf{3490.66} \\
-\bottomrule
-\end{tabular}
-\end{table}
+\prgsep
 
-\begin{table}[p]
-\centering
-\caption{Metriche di prestazione per ogni componente della pipeline e dispositivo.}
-\label{tab:task_metrics}
-\begin{tabular}{l l c c c}
-\toprule
-\textbf{Task} & \makecell{\textbf{Metric}} &
-\makecell{\textbf{Nvidia Jetson}\\\textbf{Orin AGX}} &
-\makecell{\textbf{Raspberry}\\\textbf{Pi 5}} &
-\makecell{\textbf{STM32}\\\textbf{MP257F-EV1}} \\
-\midrule
-Moonshine   & \makecell{RTF\\{[\phantom{o}]}}           & \textbf{0.0874} & 0.1924 & 1.5004 \\
-Piper       & \makecell{RTF\\{[\phantom{o}]}}           & \textbf{0.0593} & 0.1394 & 1.8392 \\
-Granite 3.3 & \makecell{Throughput\\{[tok./s]}} & \textbf{14.792} & 2.388 & 0.00369 \\
-\bottomrule
-\end{tabular}
-\end{table}
+I dati relativi al consumo energetico sono riportati in \tab\ref{tab:power_idle} e \tab\ref{tab:net_power}, e consentono di delineare un quadro comparativo delle tre piattaforme sia in condizioni di inattività sia sotto carico. In stato di idle, le differenze sono già marcate: la Jetson Orin presenta un assorbimento superiore a 8\,W, valore che riflette la presenza di componenti ad alte prestazioni e di un sistema di raffreddamento attivo che rimane operativo anche in assenza di carico. Il Raspberry Pi 5 si colloca su un livello intermedio, con circa 2\,W, coerente con il suo posizionamento ibrido fra dispositivi embedded e sistemi di fascia più alta. La STM32MP257F-EV1, infine, evidenzia un consumo molto contenuto, al di sotto di 1\,W, caratteristica che conferma la vocazione della piattaforma a scenari in cui la riduzione dei consumi energetici rappresenta un vincolo primario.
 
-\begin{table}[p]
+\begin{table}[htbp]
 \centering
 \caption{Consumo energetico in idle per ogni dispositivo considerato.}
 \label{tab:power_idle}
@@ -341,7 +338,7 @@ Idle & 8.138 W & 2.136 W & \textbf{0.573 W} \\
 \end{tabular}
 \end{table}
 
-\begin{table}[p]
+\begin{table}[htbp]
 \centering
 \caption{Consumo energetico netto per ogni compito e piattaforma considerata.}
 \label{tab:net_power}
@@ -365,7 +362,25 @@ Granite 3.3 & 25.039 W
 \end{tabular}
 \end{table}
 
-\begin{table}[bp]
+Quando le piattaforme sono sottoposte a carico, il divario si accentua ulteriormente. La Jetson Orin rimane il dispositivo con il profilo di consumo più elevato, con valori che raggiungono fino a circa 25\,W a seconda del compito eseguito. Questo incremento riflette da un lato la maggiore capacità computazionale e il coinvolgimento della GPU, dall'altro la necessità di mantenere attivo il sistema di raffreddamento, che contribuisce in modo non trascurabile al consumo complessivo. Il Raspberry Pi mostra valori intermedi, compresi tra 6 e 7.5\,W, in linea con le sue caratteristiche hardware: l'aumento di potenza rispetto all'inattività testimonia l'impegno delle risorse computazionali, ma il consumo rimane contenuto entro limiti compatibili con un utilizzo continuativo anche in applicazioni di tipo embedded. La STM32MP2, al contrario, mantiene un profilo energetico estremamente basso, con valori netti inferiori a 0.4\,W anche durante l'esecuzione di compiti complessi.
+
+Questa apparente efficienza, tuttavia, deve essere interpretata con cautela. Nel caso della STM32MP2, infatti, il basso consumo osservato durante l'inferenza LM non rappresenta un indice reale di ottimizzazione energetica, ma è conseguenza diretta delle limitazioni di memoria. Il ricorso intensivo allo swap su memoria FLASH introduce frequenti stalli della CPU, costretta ad attendere il recupero dei dati dalla scheda SD. In tali condizioni, il processore rimane per lunghi intervalli in uno stato di sottoutilizzo, consumando di fatto poca potenza dinamica. Pertanto, i valori misurati non descrivono un'efficienza intrinseca della piattaforma, bensì il risultato di un collo di bottiglia severo che limita il reale sfruttamento delle risorse hardware.
+
+In sintesi, la Jetson Orin si caratterizza per un consumo elevato ma proporzionato alle prestazioni ottenute, il Raspberry Pi offre un compromesso bilanciato tra consumo e capacità computazionale, mentre la STM32MP2 mostra valori energetici molto bassi che, sebbene apparentemente vantaggiosi nel caso dell'inferenza LM, non possono essere interpretati come indice di efficienza reale a causa dei limiti strutturali che ne condizionano pesantemente l'operatività.
+
+\subsection{Metriche di efficienza}
+
+Le metriche di prestazione normalizzate rispetto al consumo netto di potenza, riportate in \tab\ref{tab:normalized_metrics}, consentono di valutare non soltanto la capacità di ciascun dispositivo di completare i compiti proposti, ma anche l'efficienza con cui tale capacità viene raggiunta in termini di energia spesa per unità di lavoro. Questa prospettiva è particolarmente rilevante negli scenari embedded, nei quali il consumo energetico non rappresenta semplicemente un vincolo di costo o di sostenibilità, ma costituisce spesso il fattore determinante per la possibilità stessa di realizzare l'applicazione, ad esempio in dispositivi alimentati a batteria o in sistemi che devono garantire continuità operativa per lunghi periodi senza ricarica.
+
+Per i compiti di tipo vocale, la STM32MP257F-EV1 mostra i valori più bassi di RTF$\times$potenza netta. Ciò indica che, nonostante le prestazioni assolute limitate e i tempi di esecuzione non paragonabili a quelli dei dispositivi più potenti, la piattaforma è in grado di portare a termine carichi leggeri con un consumo di energia molto ridotto per unità di elaborazione. Questo comportamento riflette la natura intrinsecamente a basso consumo del dispositivo, derivante dalla combinazione di un'architettura pensata per ridurre la dissipazione e di un insieme di componenti hardware dimensionati per massimizzare l'efficienza più che le prestazioni. In contesti fortemente vincolati, come applicazioni IoT o sistemi portatili alimentati da batterie di piccola capacità, tale caratteristica rappresenta un vantaggio concreto: in tali scenari la priorità non è massimizzare il throughput assoluto, bensì minimizzare l'energia necessaria per completare un singolo task.
+
+Un quadro molto diverso si osserva con la Jetson Orin, che evidenzia la propria forza soprattutto nell'inferenza LM, raggiungendo i valori più elevati di throughput-per-watt per Granite. In questo caso, l'elevato assorbimento di potenza viene ampiamente compensato dalla capacità della piattaforma di completare i compiti con una velocità nettamente superiore. La presenza di una GPU ad alte prestazioni, di un ampio quantitativo di memoria condivisa e di un runtime ottimizzato permette di ammortizzare il consumo energetico con un numero molto più elevato di operazioni completate nell'unità di tempo. Ne deriva un profilo energetico che, pur richiedendo una disponibilità di potenza continua superiore rispetto agli altri dispositivi, risulta competitivo nei contesti in cui l'obiettivo primario è garantire tempi di risposta rapidi e la gestione di carichi complessi tipici dei modelli generativi.
+
+Il Raspberry Pi 5 si posiziona generalmente a metà strada tra i due estremi, mostrando risultati intermedi sia per i compiti di tipo vocale sia per l'inferenza LM. Questo andamento conferma il ruolo di dispositivo di compromesso della piattaforma, in grado di fornire un buon equilibrio tra prestazioni e consumo energetico. Da un lato, il throughput-per-watt non raggiunge i livelli massimi garantiti dalla Jetson Orin; dall'altro, il consumo non si avvicina mai ai valori estremamente bassi della STM32MP2, riflettendo un posizionamento intermedio che risulta adeguato a contesti in cui è necessario bilanciare reattività e autonomia senza estremizzare né l'uno né l'altro aspetto.
+
+Va tuttavia sottolineato che, nel caso dell'STM32MP2 con Granite, i valori riportati devono essere interpretati con cautela. L'esteso ricorso alla memoria di swap introduce infatti una distorsione significativa, in quanto incide sia sul throughput (fortemente penalizzato dai ritardi nell'accesso ai dati) sia sul consumo netto di potenza, che appare artificiosamente contenuto a causa della sottoutilizzazione della CPU. In tali condizioni, le metriche di energia per token non riflettono l'effettiva efficienza della piattaforma, ma descrivono piuttosto il risultato di un funzionamento degradato, privo di reale significato comparativo rispetto agli altri dispositivi. Pertanto, i valori relativi alla STM32MP2 per Granite devono essere considerati come un limite inferiore non rappresentativo, utile a evidenziare la criticità dei vincoli di memoria ma non idoneo a valutazioni dirette in termini di efficienza energetica.
+
+\begin{table}[htbp]
 \centering
 \caption{Indicatori di prestazione normalizzati rispetto al consumo netto per ogni componente della pipeline e piattaforma considerata.}
 \label{tab:normalized_metrics}
@@ -382,3 +397,67 @@ Granite 3.3 & \makecell{Tp./net pow.\\{[tok./s/W]}} & \textbf{0.59076} & 0.31628
 \bottomrule
 \end{tabular}
 \end{table}
+
+\section{Analisi dei tempi di conversazione}
+
+Questa sezione analizza i tempi di conversazione ottenuti con l'LMBA descritto nel presente lavoro. Nel contesto della pipeline implementata, un turno di conversazione viene definito come la sequenza ordinata di tre operazioni: in primo luogo, la trascrizione del parlato tramite un modulo di STT; in secondo luogo, l'elaborazione linguistica da parte dell'LM; infine, la produzione della risposta vocale attraverso il modulo di STT. Questa struttura seriale implica che la durata complessiva di un turno sia determinata dalla somma dei tempi richiesti dalle tre fasi, senza possibilità di sovrapposizione o parallelismo tra esse.
+
+Sulla base delle prestazioni riportate in \tab\ref{tab:task_metrics}, la durata media di un turno di conversazione per ciascuna piattaforma è stata riassunta in \tab\ref{tab:conv_timing}. Per la Jetson Orin e il Raspberry Pi 5, i dati sono stati ricavati da sessioni sperimentali in cui sono state condotte più conversazioni complete, così da avere una misura attendibile e stabile. Nel caso della STM32MP2, invece, non è stato possibile portare a termine nemmeno una conversazione completa in tempi ragionevoli, poiché l'esecuzione di un singolo turno avrebbe richiesto diverse ore. Per questa ragione, i valori riportati sono stati stimati indirettamente a partire dalle metriche prestazionali misurate sui singoli task.
+
+La scelta di definire il turno di conversazione come concatenazione delle fasi di STT, LM e TTS risponde all'esigenza di individuare un'unità di misura oggettiva e comparabile, indipendente dal contenuto specifico della richiesta. Tale approccio consente non solo di evidenziare le differenze fra piattaforme, ma anche di confrontare le caratteristiche temporali di un agente artificiale con quelle tipiche delle interazioni umane. I risultati riportati in \tab\ref{tab:conv_timing} mostrano chiaramente che il contributo dominante alla durata del turno deriva dal tempo di inferenza dell'LM, mentre le fasi di riconoscimento e sintesi vocale incidono in misura molto minore. Questo squilibrio evidenzia come la latenza complessiva non sia condizionata dalle tecnologie di front-end o back-end della pipeline vocale, ormai in grado di operare a velocità prossime al tempo reale, bensì dalla complessità computazionale dell'elaborazione linguistica interna.
+
+In sintesi, la misurazione dei tempi di conversazione conferma la centralità dell'inferenza LM come fattore limitante nella costruzione di agenti vocali realmente interattivi. Nei dispositivi più performanti, come la Jetson Orin, la durata di un turno si mantiene nell'ordine dei secondi, mentre sul Raspberry Pi 5 essa cresce fino a diversi minuti, rendendo l'interazione ancora meno naturale. Nel caso della STM32MP2, infine, i tempi stimati risultano di ordini di grandezza superiori, incompatibili con qualunque scenario applicativo realistico. Questa analisi fornisce quindi una chiave interpretativa cruciale: il raggiungimento di latenze accettabili non dipende soltanto dalla disponibilità di modelli più leggeri, ma anche dall'esistenza di un'infrastruttura hardware edge in grado di supportarne l'esecuzione in tempi compatibili con la comunicazione umana.
+
+\begin{table}[htbp]
+\centering
+\caption{Durata media di un turno di conversazione sulle tre piattaforme testate. Le percentuali si riferiscono alla quota sul tempo totale.}
+\label{tab:conv_timing}
+\begin{tabular}{l c c c c}
+\toprule
+\textbf{Dispositivo} &
+\makecell{\textbf{Durata totale}\\\textbf{turno}} &
+\textbf{STT} &
+\textbf{LM} &
+\textbf{TTS} \\
+\midrule
+\makecell{Nvidia Jetson\\Orin AGX} & 15.73\,s & \makecell{0.57\,s\\(3.6\%)} & \makecell{14.37\,s\\(91.4\%)} & \makecell{0.79\,s\\(5.0\%)} \\
+\makecell{Raspberry\\Pi 5}         & 213.5\,s  & \makecell{1.5\,s\\(0.7\%)}    & \makecell{210.0\,s\\(98.4\%)}     & \makecell{2.0\,s\\(0.9\%)} \\
+\makecell{STM32\\MP257F-EV1}       & 26.9\,h & \makecell{10.7\,s\\(0.01\%)} & \makecell{26.9\,h\\(99.96\%)}     & \makecell{25.45\,s\\(0.03\%)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Confronto con il dialogo umano}
+
+Il confronto con il dialogo umano riveste un ruolo centrale per valutare la reale efficacia di un agente conversazionale. La mera capacità di portare a termine un turno completo di interazione, infatti, non è sufficiente per garantire un'esperienza naturale: ciò che rende una conversazione fluida è soprattutto la rapidità con cui gli interlocutori si alternano nella presa di parola. Nei dialoghi quotidiani, indipendentemente dalla lingua e dal contesto, gli studi sulla turnazione mostrano che la pausa tra la fine di un enunciato e l'inizio della risposta dell'interlocutore si colloca tipicamente nell'ordine di poche centinaia di millisecondi, raramente superiore ai 300\,ms \cite{Meyer2023Timing}. Questo valore costituisce quindi un riferimento fondamentale per valutare la distanza che separa i sistemi artificiali dalle capacità comunicative umane.
+
+Tale rapidità è resa possibile dal fatto che comprensione e produzione del linguaggio, negli esseri umani, non sono processi rigidamente sequenziali. Gli interlocutori, durante l'ascolto, non si limitano a ricevere passivamente l'informazione, ma iniziano già ad anticipare il significato di ciò che viene detto, a prevedere la conclusione dell'enunciato e a pianificare la propria risposta. Una parte rilevante del ragionamento necessario per formulare un contributo viene quindi distribuita lungo il turno dell'altro, in modo che, al momento in cui il canale di comunicazione diventa disponibile, l'emissione della replica possa avvenire quasi senza soluzione di continuità. Questo meccanismo di sovrapposizione tra percezione, interpretazione e pianificazione rappresenta una delle caratteristiche chiave della conversazione umana, ed è ciò che consente di mantenere il ritmo serrato e la naturale fluidità tipici del dialogo spontaneo.
+
+Al contrario, la pipeline LMBA proposta in questo lavoro introduce una serializzazione rigida delle operazioni. Il riconoscimento vocale deve essere completato interamente prima che abbia inizio l'elaborazione linguistica, e solo al termine di quest'ultima è possibile avviare la sintesi vocale. In assenza di qualunque forma di sovrapposizione, il tempo totale del turno corrisponde alla somma dei tempi delle tre fasi, con il risultato che l'inferenza dell'LM diventa inevitabilmente il collo di bottiglia dominante. Le durate misurate dei turni risultano pertanto superiori ai valori tipici umani di due o più ordini di grandezza, a seconda della piattaforma utilizzata.
+
+La differenza fondamentale risiede quindi nella diversa architettura cognitiva: negli esseri umani, percezione e produzione si intrecciano in un flusso continuo, mentre negli agenti artificiali tali processi sono confinati in blocchi distinti e non sovrapponibili. Questo limite strutturale rende evidente la distanza che ancora separa i sistemi edge attuali da una reale simulazione della conversazione naturale e sottolinea come il tema della latenza non rappresenti un mero problema tecnico, ma un fattore direttamente legato alla qualità percepita dell'interazione.
+
+Raggiungere latenze conversazionali paragonabili a quelle del dialogo umano, ossia nell'ordine dei 300\,ms per turno, richiede fattori di accelerazione che superano ampiamente le capacità oggi disponibili su hardware edge. I dati sperimentali mostrano infatti uno scostamento di più ordini di grandezza tra le durate misurate e il valore di riferimento biologico. Nel caso della Jetson Orin, dove la durata media di un turno è pari a 15.7\,s, tutte e tre le fasi della pipeline (riconoscimento vocale, inferenza linguistica e sintesi vocale) dovrebbero essere accelerate uniformemente di circa 52$\times$ per rientrare nel vincolo di 300\,ms. Già questo risultato, pur riguardando la piattaforma più potente fra quelle considerate, mette in evidenza l'enorme divario esistente.
+
+La situazione diventa ancora più critica su Raspberry Pi 5, per il quale la durata media di un turno raggiunge 213.5\,s. In questo caso, l'accelerazione complessiva richiesta è di circa 712$\times$ rispetto ai valori misurati. Anche ipotizzando scenari teorici in cui l'inferenza dell'LM potesse avvenire in tempo istantaneo, il contributo combinato di STT e TTS continuerebbe a eccedere il limite dei 300\,ms, rendendo comunque necessarie riduzioni significative: circa 4.5$\times$ per la Jetson Orin e 11.7$\times$ per il Raspberry Pi 5. Ciò conferma che il collo di bottiglia principale resta l'inferenza dell'LM, ma evidenzia anche come, dal punto di vista sistemico, nessuna delle tre fasi possa essere trascurata nel percorso di ottimizzazione.
+
+Il caso della STM32MP257F-EV1 rappresenta l'estremo. Con una durata media di un turno pari a 26.9\,h, il fattore di accelerazione richiesto per raggiungere la soglia dei 300\,ms si colloca nell'ordine di $3.23 \cdot 10^{5}\times$. Anche in questo scenario, ipotizzando di azzerare completamente il tempo di inferenza LM, STT e TTS da sole necessiterebbero di un'accelerazione di $121\times$, a testimonianza di un divario sostanzialmente incolmabile con le attuali generazioni di microcontrollori. Va sottolineato inoltre che, per questa piattaforma, il primo limite non risiede tanto nella potenza computazionale pura quanto nella ridotta capacità di memoria, che costringe a un ricorso massiccio allo swap. In assenza di un incremento delle risorse di memoria fisica, ogni ulteriore tentativo di ottimizzazione rischierebbe di produrre benefici marginali rispetto alle necessità di latenza.
+
+Tutti i fattori di accelerazione stimati sono riassunti in \tab\ref{tab:acceleration_factors}. I valori evidenziano come l'inferenza dell'LM sia il principale collo di bottiglia, ma mostrano al tempo stesso che, dal punto di vista hardware, un miglioramento significativo deve coinvolgere l'intera pipeline, comprese le fasi di riconoscimento e sintesi vocale. Solo un'accelerazione simultanea di tutte le componenti consentirebbe di avvicinare i tempi di interazione a quelli osservati nelle conversazioni naturali, riducendo il divario oggi esistente tra agenti artificiali e dialogo umano.
+
+\setlength{\tabcolsep}{10pt}
+\begin{table}[b]
+\centering
+\caption{Fattori di accelerazione richiesti per raggiungere 300\,ms per turno conversazionale. I fattori di accelerazione per STT e TTS sono calcolati ipotizzando inferenza LM istantanea.}
+\label{tab:acceleration_factors}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Piattaforma} & \textbf{STT} & \textbf{Inferenza LM} & \textbf{TTS} \\
+\midrule
+Nvidia Jetson AGX Orin & 4.5$\times$ & 52$\times$ & 4.5$\times$ \\
+Raspberry Pi & 11.7$\times$ & 712$\times$ & 11.7$\times$ \\
+STM32MP257F-EV1 & 121$\times$ & $3.23\cdot10^{5}\times$ & 121$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+\setlength{\tabcolsep}{6pt}
