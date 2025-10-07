@@ -185,7 +185,7 @@ A titolo esemplificativo, la Figura~\ref{subfig:sysprompt_thermo} riporta il sys
     \subfloat[]{
     \centering
     \fbox{
-        \begin{minipage}{0.93\textwidth}
+        \begin{minipage}{\textwidth}
         \ttfamily
 
 You are a smart thermostat. Your job is to understand the user's needs and act accordingly. Remember that actions such as turning the heater or air conditioning on or off, setting the temperature, and so on, are not immediate: the effects will be seen after some time. Your responses must always be divided into two clearly labeled parts:\\
@@ -218,7 +218,7 @@ Only after the user clearly confirms, the actions are to be considered executed.
     \subfloat[]{
     \centering
     \fbox{
-        \begin{minipage}{0.93\textwidth}
+        \begin{minipage}{\textwidth}
         \ttfamily
 
 You are the control agent for a smart washing machine in a house with dynamic water and electricity tariffs and a photovoltaic (PV) system. \\
@@ -253,7 +253,7 @@ Rules:
         \label{subfig:sysprompt_wm}
     }
 
-    \caption{System prompt utilizzati nei due casi d'uso: (a) termostato intelligente e (b) lavatrice intelligente. Entrambi impongono la divisione della risposta in piano d'azione e sintesi utente, pur con un diverso livello di strutturazione.}
+    \caption{System prompt utilizzati nei due casi d'uso: (a) termostato intelligente e (b) lavatrice intelligente.}
 \end{figure*}
 
 
@@ -267,7 +267,7 @@ Questa differenza di stile non è casuale: l'uso di un sysprompt più discorsivo
 
 Come illustrato in \fig\ref{fig:workflow}, l'intero sistema opera secondo un ciclo interattivo strutturato in fasi distinte ma strettamente concatenate, che alternano momenti di percezione, ragionamento e conferma esplicita. L'interazione ha inizio con l'acquisizione del segnale audio attraverso il microfono, che costituisce la fase di percezione iniziale. Tale segnale viene sottoposto a trascrizione automatica, trasformandolo in una sequenza testuale interpretabile dall'LM. La trascrizione è un passaggio cruciale, poiché da essa dipende la qualità semantica dell'elaborazione successiva.
 
-\begin{figure*}[htbp]
+\begin{figure*}[htb]
 \centering
 \includegraphics[width=0.95\textwidth]{flowchart.pdf}
 \caption{Flusso operativo dell'LMBA proposto. Il processo comprende la trascrizione speech-to-text (rettangoli blu), il ragionamento basato su LM (rettangoli gialli) e la sintesi text-to-speech (rettangoli azzurri).}
