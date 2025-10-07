@@ -1,4 +1,5 @@
 build/*
 !build/
 !build/main.pdf
+!build/coverpage.pdf
 Smart_Thermostat_Journal.pdf
