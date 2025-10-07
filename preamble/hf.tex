@@ -1,0 +1,31 @@
+\pagestyle{fancy}
+
+\setlength{\headheight}{14.5pt}
+
+% Pulisce intestazioni e piè di pagina
+\fancyhf{}
+
+% pagine pari (even): sinistra n. pagina, destra capitolo
+\fancyhead[LE]{\thepage}
+\fancyhead[RE]{\nouppercase{\leftmark}}
+
+% pagine dispari (odd): sinistra sezione, destra n. pagina
+\fancyhead[LO]{\nouppercase{\rightmark}}
+\fancyhead[RO]{\thepage}
+
+% Linea sottile sotto l’header
+\renewcommand{\headrulewidth}{0.2pt}
+
+% Niente linea nel footer
+\renewcommand{\footrulewidth}{0pt}
+
+% Rimuove maiuscole forzate
+\renewcommand{\chaptermark}[1]{\markboth{\thechapter\ \ #1}{}}
+\renewcommand{\sectionmark}[1]{\markright{\thesection\ \ #1}}
+
+% Pagine di inizio capitolo (stile 'plain') coerenti
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyfoot[C]{\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+}
