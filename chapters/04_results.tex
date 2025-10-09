@@ -163,7 +163,7 @@ In \fig\ref{fig:audio_setup} sono illustrati i due setup audio realizzati rispet
 \label{fig:audio_setup}
 \end{figure}
 
-\section{Procedura sperimentale e dati ottenuti}
+\section{Procedura e risultati sperimentali}
 
 Le misure relative all'uso della memoria e alle prestazioni sono state raccolte al di fuori dell'esecuzione completa della pipeline, attraverso l'impiego di script minimali dedicati, progettati specificamente per isolare i singoli componenti in fase di valutazione. Questa scelta metodologica è stata dettata dalla necessità di ridurre al minimo le interferenze introdotte dall'integrazione tra moduli eterogenei, che avrebbero inevitabilmente generato rumore di misura e reso meno attendibile l'analisi delle prestazioni intrinseche di ciascun task.
 
@@ -398,7 +398,7 @@ Granite 3.3 & \makecell{Tp./net pow.\\{[tok./s/W]}} & \textbf{0.59076} & 0.31628
 \end{tabular}
 \end{table}
 
-\section{Analisi dei tempi di conversazione}
+\section{Tempi di conversazione}
 
 Questa sezione analizza i tempi di conversazione ottenuti con l'LMBA descritto nel presente lavoro. Nel contesto della pipeline implementata, un turno di conversazione viene definito come la sequenza ordinata di tre operazioni: in primo luogo, la trascrizione del parlato tramite un modulo di STT; in secondo luogo, l'elaborazione linguistica da parte dell'LM; infine, la produzione della risposta vocale attraverso il modulo di STT. Questa struttura seriale implica che la durata complessiva di un turno sia determinata dalla somma dei tempi richiesti dalle tre fasi, senza possibilità di sovrapposizione o parallelismo tra esse.
 
